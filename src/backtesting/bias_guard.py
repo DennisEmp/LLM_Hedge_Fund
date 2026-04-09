@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -87,7 +87,7 @@ class BiasGuard:
             "start_date": start_date,
             "end_date": end_date,
             "sim_date": self._current_backtest_date,
-            "ts": datetime.utcnow().isoformat(),
+            "ts": datetime.now(timezone.utc).isoformat(),
         }
         key = f"{call_name}:{ticker}"
         self.data_registry.setdefault(key, []).append(entry)

@@ -93,8 +93,12 @@ class CircuitBreaker:
 
         drawdown = (self._peak - current_value) / self._peak if self._peak > 0 else 0.0
 
-        day_ref = day_open_value if day_open_value and day_open_value > 0 else self._prev_day_value
-        daily_loss = max(0.0, (day_ref - current_value) / day_ref) if day_ref > 0 else 0.0
+        # Daily loss: only computed when caller explicitly supplies day_open_value.
+        # Without it we default to 0 to avoid false Red triggers on the first update.
+        if day_open_value and day_open_value > 0:
+            daily_loss = max(0.0, (day_open_value - current_value) / day_open_value)
+        else:
+            daily_loss = 0.0
         self._prev_day_value = current_value
 
         # Determine level
