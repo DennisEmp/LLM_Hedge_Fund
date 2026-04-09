@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Come funziona il bot intraday</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #08101e; --bg2: #0b1525; --s1: #101d30; --s2: #152238; --s3: #1a2840;
+  --border: rgba(255,255,255,.07); --border2: rgba(255,255,255,.13);
+  --text: #e8edf8; --text2: #b2bdd4; --muted: #6b7a96; --faint: #233049;
+  --blue: #60a5fa; --green: #4ade80; --yellow: #fbbf24; --purple: #c084fc;
+  --cyan: #22d3ee; --pink: #f472b6; --orange: #fb923c; --indigo: #818cf8;
+  --r: 12px; --r2: 20px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: linear-gradient(rgba(96,165,250,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96,165,250,.025) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.page { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 40px 120px; }
+
+/* COVER */
+.cover {
+  min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+  padding: 80px 0 60px; border-bottom: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.cover::before {
+  content: ''; position: absolute; top: -200px; right: -200px;
+  width: 700px; height: 700px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(99,102,241,.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+.cover::after {
+  content: ''; position: absolute; bottom: -100px; left: -100px;
+  width: 500px; height: 500px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(34,211,238,.04) 0%, transparent 70%);
+  pointer-events: none;
+}
+.cover-eyebrow {
+  font-family: 'JetBrains Mono', monospace; font-size: .75rem; font-weight: 600;
+  letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 24px; display: flex; align-items: center; gap: 12px;
+}
+.cover-eyebrow::before {
+  content: ''; width: 32px; height: 2px;
+  background: linear-gradient(90deg, var(--blue), var(--purple));
+}
+.cover-title {
+  font-size: 4.2rem; font-weight: 900; letter-spacing: -.04em; line-height: 1.0;
+  margin-bottom: 28px;
+  background: linear-gradient(135deg, #e8edf8 0%, #818cf8 50%, #60a5fa 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.cover-sub {
+  font-size: 1.15rem; color: var(--text2); max-width: 680px; line-height: 1.75;
+  margin-bottom: 40px; font-weight: 400;
+}
+.cover-stats {
+  display: flex; gap: 40px; flex-wrap: wrap;
+  padding: 28px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  margin-bottom: 40px;
+}
+.cstat-val { font-size: 2.2rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; line-height: 1; margin-bottom: 4px; }
+.cstat-lab { font-size: .78rem; color: var(--muted); letter-spacing: .06em; }
+.cover-tags { display: flex; flex-wrap: wrap; gap: 10px; }
+.ctag {
+  padding: 6px 14px; border-radius: 100px; font-size: .78rem; font-weight: 600;
+  border: 1px solid; letter-spacing: .02em;
+}
+
+/* SECTION */
+.section { padding: 72px 0 0; }
+.sl {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 28px;
+  font-family: 'JetBrains Mono', monospace; font-size: .7rem; font-weight: 700;
+  letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+}
+.sl-num {
+  width: 28px; height: 28px; border-radius: 8px; background: var(--s3);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text2); font-size: .7rem; font-weight: 700; flex-shrink: 0;
+}
+.sl-line { flex: 1; height: 1px; background: var(--border); }
+.section-title { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; margin-bottom: 12px; }
+.section-desc { font-size: .95rem; color: var(--text2); max-width: 820px; line-height: 1.75; margin-bottom: 32px; }
+
+/* CARD */
+.card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 26px 28px;
+  transition: all 200ms ease;
+}
+.card:hover { background: var(--s2); border-color: var(--border2); transform: translateY(-2px); }
+.card-title { font-size: 1rem; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+.card-desc { font-size: .85rem; color: var(--text2); line-height: 1.7; }
+
+/* GRIDS */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.g6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media(min-width: 900px){ .g6 { grid-template-columns: repeat(6, 1fr); } }
+
+/* PIPELINE */
+.pipeline { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.pipe-step {
+  display: grid; grid-template-columns: 80px 48px 1fr;
+  border-radius: var(--r); overflow: hidden; border: 1px solid var(--border);
+  transition: all 180ms ease;
+}
+.pipe-step:hover { border-color: var(--border2); transform: translateX(4px); }
+.pipe-layer {
+  padding: 16px 14px; display: flex; flex-direction: column; justify-content: center;
+  border-right: 1px solid var(--border); background: var(--s2);
+}
+.pipe-layer-num {
+  font-family: 'JetBrains Mono', monospace; font-size: .58rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px;
+}
+.pipe-layer-name { font-size: .78rem; font-weight: 700; }
+.pipe-icon {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem; border-right: 1px solid var(--border); background: var(--s1);
+}
+.pipe-body {
+  padding: 14px 18px; display: flex; flex-direction: column; justify-content: center; background: var(--s1);
+}
+.pipe-title { font-size: .88rem; font-weight: 700; margin-bottom: 4px; }
+.pipe-desc { font-size: .76rem; color: var(--text2); line-height: 1.55; }
+.pipe-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip {
+  padding: 3px 9px; border-radius: 6px; font-size: .68rem; font-weight: 600;
+  border: 1px solid;
+}
+
+.pipe-arrow {
+  text-align: center; color: var(--muted); font-size: .75rem; padding: 2px 0;
+  font-family: 'JetBrains Mono', monospace; letter-spacing: .05em;
+}
+
+/* ANALOGY BOX */
+.analogy {
+  border-radius: var(--r2); padding: 22px 26px; margin: 12px 0;
+  border: 1px solid; position: relative; overflow: hidden;
+}
+.analogy::before {
+  content: ''; position: absolute; right: -40px; top: -40px;
+  width: 140px; height: 140px; border-radius: 50%; opacity: .06;
+}
+.analogy-label {
+  font-family: 'JetBrains Mono', monospace; font-size: .6rem; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; margin-bottom: 8px;
+}
+.analogy-text { font-size: .88rem; line-height: 1.7; }
+
+/* METRIC ROW */
+.metric-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.metric {
+  flex: 1; min-width: 120px; background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 18px 20px; text-align: center;
+}
+.metric-val { font-size: 1.8rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; line-height: 1; margin-bottom: 4px; }
+.metric-lbl { font-size: .72rem; color: var(--muted); letter-spacing: .05em; }
+
+/* LEARN STEPS */
+.learn-step {
+  display: grid; grid-template-columns: 52px 1fr; gap: 20px; padding: 20px 0;
+  border-bottom: 1px solid var(--border); align-items: start;
+}
+.learn-step:last-child { border-bottom: none; }
+.learn-num {
+  width: 52px; height: 52px; border-radius: var(--r); display: flex;
+  align-items: center; justify-content: center;
+  font-size: 1.2rem; font-weight: 800; font-family: 'JetBrains Mono', monospace;
+  flex-shrink: 0;
+}
+.learn-title { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+.learn-desc { font-size: .84rem; color: var(--text2); line-height: 1.7; }
+
+/* DECISION TREE */
+.decision-tree { font-family: 'JetBrains Mono', monospace; font-size: .78rem; color: var(--text2); line-height: 2; padding: 20px 24px; background: var(--s1); border: 1px solid var(--border); border-radius: var(--r2); }
+.decision-tree .ok { color: var(--green); }
+.decision-tree .block { color: var(--pink); }
+.decision-tree .warn { color: var(--yellow); }
+.decision-tree .node { color: var(--cyan); }
+.decision-tree .comment { color: var(--muted); }
+
+/* DATA SOURCES */
+.data-src {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px;
+  background: var(--s1); border: 1px solid var(--border); border-radius: var(--r);
+  transition: all 180ms ease; margin-bottom: 10px;
+}
+.data-src:hover { border-color: var(--border2); }
+.data-src-ico { font-size: 1.4rem; flex-shrink: 0; margin-top: 2px; }
+.data-src-name { font-size: .88rem; font-weight: 700; margin-bottom: 3px; }
+.data-src-desc { font-size: .78rem; color: var(--text2); line-height: 1.55; }
+
+/* LLM TABLE */
+.llm-table { width: 100%; border-collapse: collapse; }
+.llm-table th {
+  text-align: left; padding: 11px 16px;
+  font-family: 'JetBrains Mono', monospace; font-size: .62rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--border); background: var(--s1);
+}
+.llm-table td { padding: 12px 16px; font-size: .82rem; border-bottom: 1px solid rgba(255,255,255,.04); vertical-align: middle; color: var(--text2); }
+.llm-table tr:hover td { background: rgba(255,255,255,.02); }
+.llm-table td:first-child { font-weight: 700; color: var(--text); }
+.model-badge {
+  font-family: 'JetBrains Mono', monospace; font-size: .6rem; font-weight: 700;
+  padding: 2px 8px; border-radius: 5px;
+}
+
+/* HBOX */
+.hbox { border-radius: var(--r2); padding: 22px 26px; margin-bottom: 20px; }
+
+/* DIVIDER */
+.divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+/* FOOTER */
+.footer {
+  margin-top: 80px; padding-top: 40px; border-top: 1px solid var(--border);
+  text-align: center; color: var(--muted); font-size: .8rem; line-height: 1.8;
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- ── COVER ─────────────────────────────────────────────────────────────── -->
+<div class="cover">
+  <div class="cover-eyebrow">APEX · Autonomous Performance EXecution</div>
+  <h1 class="cover-title">Come ragiona<br>il bot intraday</h1>
+  <p class="cover-sub">
+    APEX è il sistema che prende decisioni di trading durante la giornata di borsa.
+    Non si limita a guardare un grafico: ascolta 6 specialisti, discute il trade,
+    lo valuta con 3 gestori del rischio, e poi impara da ogni operazione che fa.
+    Questa guida spiega come funziona in parole semplici.
+  </p>
+
+  <div class="cover-stats">
+    <div>
+      <div class="cstat-val" style="color:var(--cyan)">8</div>
+      <div class="cstat-lab">LIVELLI DI ANALISI</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--purple)">11</div>
+      <div class="cstat-lab">CHIAMATE AI PER TRADE</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--green)">25–35s</div>
+      <div class="cstat-lab">TEMPO DI DECISIONE</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--yellow)">2%</div>
+      <div class="cstat-lab">MAX RISCHIO PER TRADE</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--orange)">∞</div>
+      <div class="cstat-lab">APPRENDIMENTO CONTINUO</div>
+    </div>
+  </div>
+
+  <div class="cover-tags">
+    <span class="ctag" style="color:var(--blue);border-color:rgba(96,165,250,.25)">LangGraph</span>
+    <span class="ctag" style="color:var(--purple);border-color:rgba(192,132,252,.25)">Claude AI</span>
+    <span class="ctag" style="color:var(--cyan);border-color:rgba(34,211,238,.25)">Polygon.io</span>
+    <span class="ctag" style="color:var(--green);border-color:rgba(74,222,128,.25)">Paper Trading</span>
+    <span class="ctag" style="color:var(--orange);border-color:rgba(251,146,60,.25)">ChromaDB</span>
+    <span class="ctag" style="color:var(--pink);border-color:rgba(244,114,182,.25)">Reinforcement Learning</span>
+  </div>
+</div>
+
+
+<!-- ── 1. IL CONCETTO BASE ──────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">01</div><div class="sl-line"></div></div>
+  <h2 class="section-title">L'idea di fondo</h2>
+  <p class="section-desc">
+    Immagina di avere una sala operativa dove, prima di ogni trade, si riuniscono
+    sei analisti specializzati, due avvocati che discutono il pro e il contro,
+    tre gestori del rischio e un direttore che prende la decisione finale.
+    APEX fa esattamente questo — in circa 30 secondi, in automatico, per ogni
+    ticker che gli chiedi di analizzare.
+  </p>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">
+        <span style="font-size:1.4rem">🏦</span>
+        Il sistema precedente (giornaliero)
+      </div>
+      <div class="card-desc">
+        Il bot originale analizza un portafoglio una volta al giorno,
+        come farebbe un investitore tradizionale che legge i report la mattina
+        e decide cosa comprare o vendere entro fine seduta.
+        Orizzonte: giorni o settimane.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <span style="font-size:1.4rem">⚡</span>
+        APEX (intraday — nuovo)
+      </div>
+      <div class="card-desc">
+        APEX agisce durante la giornata, su segnali che durano
+        ore o minuti. Guarda il flusso degli ordini in tempo reale,
+        l'apertura del mercato, le rotture di resistenza —
+        e decide se entrare o no in pochi secondi di elaborazione.
+        Orizzonte: minuti o ore.
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── 2. LA PIPELINE ──────────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">02</div><div class="sl-line"></div></div>
+  <h2 class="section-title">I 8 livelli decisionali</h2>
+  <p class="section-desc">
+    Ogni volta che chiedi ad APEX di analizzare un'azione, la richiesta attraversa
+    8 livelli in sequenza. Ogni livello aggiunge informazioni o può bloccare il trade.
+    Se un livello dice "no", il processo si ferma lì — senza sprecare tempo o denaro
+    nei livelli successivi.
+  </p>
+
+  <!-- Background sempre attivo -->
+  <div style="background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.15);border-radius:var(--r);padding:14px 18px;margin-bottom:18px;font-size:.84rem;color:var(--cyan)">
+    <strong>Sempre attivo in background (ogni ora)</strong> —
+    Il <strong>Livello 0</strong> calcola silenziosamente il "meteo del mercato" ogni ora,
+    guardando S&amp;P 500 e VIX. Questa informazione è già pronta quando arriva una richiesta.
+  </div>
+
+  <div class="pipeline">
+
+    <div class="pipe-step" style="border-color:rgba(34,211,238,.2)">
+      <div class="pipe-layer" style="background:rgba(34,211,238,.06)">
+        <div class="pipe-layer-num">LAYER 7a</div>
+        <div class="pipe-layer-name" style="color:var(--cyan)">Memoria</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(34,211,238,.04)">🧠</div>
+      <div class="pipe-body" style="background:rgba(34,211,238,.03)">
+        <div class="pipe-title">Cerca trade simili nel passato</div>
+        <div class="pipe-desc">Prima ancora di fare analisi, APEX consulta il suo "archivio" di operazioni precedenti. Trova i trade più simili (stessa strategia, stesso regime di mercato) e li porta in discussione. Se in passato questa configurazione ha funzionato 7 volte su 10, è un'informazione preziosa.</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--cyan);border-color:rgba(34,211,238,.2)">ChromaDB</span>
+          <span class="chip" style="color:var(--muted);border-color:rgba(255,255,255,.1)">Nessuna AI</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="border-color:rgba(96,165,250,.2)">
+      <div class="pipe-layer" style="background:rgba(96,165,250,.06)">
+        <div class="pipe-layer-num">LAYER 0</div>
+        <div class="pipe-layer-name" style="color:var(--blue)">Regime</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(96,165,250,.04)">🌡️</div>
+      <div class="pipe-body" style="background:rgba(96,165,250,.03)">
+        <div class="pipe-title">Che "clima" ha il mercato oggi?</div>
+        <div class="pipe-desc">Legge il dato già calcolato in background. Il mercato è in trend rialzista tranquillo? In caduta con panico? In laterale senza direzione? Questa "meteo" condiziona tutto quello che viene dopo: con VIX altissimo (panico), il sistema diventa molto più cauto.</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--blue);border-color:rgba(96,165,250,.2)">Polygon.io</span>
+          <span class="chip" style="color:var(--muted);border-color:rgba(255,255,255,.1)">Nessuna AI</span>
+          <span class="chip" style="color:var(--green);border-color:rgba(74,222,128,.2)">Cache DB</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="border-color:rgba(192,132,252,.2)">
+      <div class="pipe-layer" style="background:rgba(192,132,252,.06)">
+        <div class="pipe-layer-num">LAYER 1</div>
+        <div class="pipe-layer-name" style="color:var(--purple)">Sciame</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(192,132,252,.04)">👥</div>
+      <div class="pipe-body" style="background:rgba(192,132,252,.03)">
+        <div class="pipe-title">6 specialisti analizzano in parallelo</div>
+        <div class="pipe-desc">Sei "agenti" lavorano contemporaneamente, ognuno guarda un aspetto diverso. Alla fine votano: rialzista, ribassista o neutro. Il voto di ognuno è pesato in base alla sua affidabilità storica su quel tipo di mercato.</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--purple);border-color:rgba(192,132,252,.2)">Claude Haiku × 2</span>
+          <span class="chip" style="color:var(--muted);border-color:rgba(255,255,255,.1)">4 agenti senza AI</span>
+          <span class="chip" style="color:var(--yellow);border-color:rgba(251,191,36,.2)">~10 secondi</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="border-color:rgba(251,191,36,.2)">
+      <div class="pipe-layer" style="background:rgba(251,191,36,.06)">
+        <div class="pipe-layer-num">LAYER 2</div>
+        <div class="pipe-layer-name" style="color:var(--yellow)">Strategia</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(251,191,36,.04)">🎯</div>
+      <div class="pipe-body" style="background:rgba(251,191,36,.03)">
+        <div class="pipe-title">Quale tecnica di trading applicare?</div>
+        <div class="pipe-desc">Sceglie la strategia più adatta al momento: breakout dell'apertura, gap mattutino, ritorno alla media, rottura di resistenza... Prima però passa il "filtro Tudor": se il mercato è in crisi di panico, si blocca tutto senza nemmeno proseguire.</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--yellow);border-color:rgba(251,191,36,.2)">Nessuna AI</span>
+          <span class="chip" style="color:var(--pink);border-color:rgba(244,114,182,.2)">Filtro VIX</span>
+          <span class="chip" style="color:var(--blue);border-color:rgba(96,165,250,.2)">5 Strategie</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="border-color:rgba(251,146,60,.2)">
+      <div class="pipe-layer" style="background:rgba(251,146,60,.06)">
+        <div class="pipe-layer-num">LAYER 3</div>
+        <div class="pipe-layer-name" style="color:var(--orange)">Dibattito</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(251,146,60,.04)">⚖️</div>
+      <div class="pipe-body" style="background:rgba(251,146,60,.03)">
+        <div class="pipe-title">Un avvocato difensore e uno accusatore discutono il trade</div>
+        <div class="pipe-desc">Questo è il cuore del sistema. Due istanze di Claude Opus si sfidano: il "Toro" costruisce il caso per fare il trade, l'"Orso" trova tutti i motivi per non farlo — due round ciascuno. Poi un Facilitatore (Claude Sonnet) legge tutto e dà il verdetto: rialzista, ribassista, o "incerto" (= no trade).</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--orange);border-color:rgba(251,146,60,.2)">Claude Opus × 4</span>
+          <span class="chip" style="color:var(--indigo);border-color:rgba(129,140,248,.2)">Claude Sonnet × 1</span>
+          <span class="chip" style="color:var(--yellow);border-color:rgba(251,191,36,.2)">~12 secondi</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="border-color:rgba(74,222,128,.2)">
+      <div class="pipe-layer" style="background:rgba(74,222,128,.06)">
+        <div class="pipe-layer-num">LAYER 4</div>
+        <div class="pipe-layer-name" style="color:var(--green)">Trader</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(74,222,128,.04)">📐</div>
+      <div class="pipe-body" style="background:rgba(74,222,128,.03)">
+        <div class="pipe-title">Calcola quanto rischiare e dove mettere i livelli</div>
+        <div class="pipe-desc">Nessuna AI — solo matematica. Verifica tre condizioni: il verdetto non è incerto, almeno 3 agenti su 6 concordano, il rapporto guadagno/rischio è almeno 1.5:1. Se tutto passa, calcola la dimensione ottimale della posizione con la formula di Kelly (mai più del 2% del portafoglio).</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--green);border-color:rgba(74,222,128,.2)">Nessuna AI</span>
+          <span class="chip" style="color:var(--blue);border-color:rgba(96,165,250,.2)">Formula Kelly</span>
+          <span class="chip" style="color:var(--pink);border-color:rgba(244,114,182,.2)">3 gate di sicurezza</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="border-color:rgba(244,114,182,.2)">
+      <div class="pipe-layer" style="background:rgba(244,114,182,.06)">
+        <div class="pipe-layer-num">LAYER 5</div>
+        <div class="pipe-layer-name" style="color:var(--pink)">Rischio</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(244,114,182,.04)">🛡️</div>
+      <div class="pipe-body" style="background:rgba(244,114,182,.03)">
+        <div class="pipe-title">Tre gestori del rischio + un direttore decidono</div>
+        <div class="pipe-desc">Tre "personalità" di rischio valutano il trade (uno aggressivo, uno equilibrato, uno conservativo). Il direttore-fondo le pesa in base al regime di mercato: in panico, il peso del conservativo sale al 75%. Infine un controllo automatico verifica che il nuovo trade non sia troppo correlato alle posizioni già aperte.</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--pink);border-color:rgba(244,114,182,.2)">Claude Sonnet × 4</span>
+          <span class="chip" style="color:var(--cyan);border-color:rgba(34,211,238,.2)">Correlazione automatica</span>
+          <span class="chip" style="color:var(--indigo);border-color:rgba(129,140,248,.2)">Monte Carlo 1000 sim.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="border-color:rgba(129,140,248,.2)">
+      <div class="pipe-layer" style="background:rgba(129,140,248,.06)">
+        <div class="pipe-layer-num">LAYER 6</div>
+        <div class="pipe-layer-name" style="color:var(--indigo)">DRL</div>
+      </div>
+      <div class="pipe-icon" style="background:rgba(129,140,248,.04)">🤖</div>
+      <div class="pipe-body" style="background:rgba(129,140,248,.03)">
+        <div class="pipe-title">Un modello che impara dall'esperienza (come il cervello)</div>
+        <div class="pipe-desc">Un modello di reinforcement learning (PPO) osserva 30 caratteristiche della situazione attuale e suggerisce: salta, vai long, vai short. Agli inizi suggerisce a caso, poi migliora operazione dopo operazione. Ha un modello separato per ogni tipo di regime di mercato. Il suo veto è definitivo solo se è molto sicuro.</div>
+        <div class="pipe-chips">
+          <span class="chip" style="color:var(--indigo);border-color:rgba(129,140,248,.2)">PPO (stable-baselines3)</span>
+          <span class="chip" style="color:var(--green);border-color:rgba(74,222,128,.2)">Nessuna AI classica</span>
+          <span class="chip" style="color:var(--orange);border-color:rgba(251,146,60,.2)">Migliora nel tempo</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipe-arrow">↓ Decisione finale</div>
+
+    <div class="pipe-step" style="border-color:rgba(34,211,238,.3);background:rgba(34,211,238,.03)">
+      <div class="pipe-layer" style="background:rgba(34,211,238,.08)">
+        <div class="pipe-layer-num">OUTPUT</div>
+        <div class="pipe-layer-name" style="color:var(--cyan)">Trade</div>
+      </div>
+      <div class="pipe-icon" style="font-size:1.5rem;background:rgba(34,211,238,.05)">✅</div>
+      <div class="pipe-body" style="background:rgba(34,211,238,.03)">
+        <div class="pipe-title" style="color:var(--cyan)">Decisione finale salvata nel database</div>
+        <div class="pipe-desc">Se tutti i livelli hanno detto sì, il sistema apre un <em>paper trade</em> (simulato, nessun denaro reale per ora) con entry, stop loss, target 1 e target 2. Tutti gli output di ogni livello vengono archiviati per analisi futura e apprendimento.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ── 3. I 6 SPECIALISTI ──────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">03</div><div class="sl-line"></div></div>
+  <h2 class="section-title">I 6 specialisti del Layer 1</h2>
+  <p class="section-desc">
+    Sei agenti lavorano in parallelo — come reparti diversi di una banca d'investimento.
+    Ognuno guarda il mercato da una prospettiva diversa, poi votano insieme.
+  </p>
+
+  <div class="g6">
+    <div class="card">
+      <div class="card-title"><span>🌍</span> Macro</div>
+      <div class="card-desc">Guarda l'indice S&amp;P 500, il Nasdaq e i 9 settori dell'economia. Dove sta girando il denaro? Verso tecnologia e consumi (ottimismo) o verso utilities e beni di prima necessità (difesa)?</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📰</span> Catalyst</div>
+      <div class="card-desc">Cerca eventi binari sull'azione: sorprese di utili, acquisizioni, notizie importanti. Un utile del +20% rispetto alle attese è un segnale fortissimo che non si può ignorare.</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>💬</span> Sentiment</div>
+      <div class="card-desc">Usa Claude Haiku per leggere le ultime notizie e i transcript degli earnings. Capisce se il "tono" è ottimista o pesante — qualcosa che i numeri da soli non dicono.</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📊</span> Tecnico</div>
+      <div class="card-desc">Analizza 4 timeframe contemporaneamente: giornaliero, 4 ore, 1 ora, 15 minuti. Se tutti e quattro sono allineati nella stessa direzione, la confidenza è massima.</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🔭</span> Options Flow</div>
+      <div class="card-desc">Guarda il mercato delle opzioni e i cosiddetti "dark pool" (grandi blocchi di ordini istituzionali). I grandi fondi spesso telegrafano le loro mosse qui prima che si vedano nel prezzo.</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>⚡</span> Microstruttura</div>
+      <div class="card-desc">L'agente più importante. Analizza minuto per minuto: il prezzo è sopra o sotto la media ponderata per i volumi (VWAP)? I volumi si stanno espandendo? C'è urgenza nel flusso degli ordini?</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── 4. IL DIBATTITO ─────────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">04</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Il dibattito — il cuore del sistema</h2>
+  <p class="section-desc">
+    Il Layer 3 è l'unico dove l'AI ragiona in linguaggio naturale. È volutamente
+    progettato come una corte: c'è una tesi, un'antitesi, e un giudice imparziale.
+    Questo evita che il sistema sia troppo ottimista o troppo paranoico.
+  </p>
+
+  <div class="g2" style="margin-bottom:20px">
+    <div>
+      <div class="analogy" style="border-color:rgba(74,222,128,.2);background:rgba(74,222,128,.04)">
+        <div class="analogy-label" style="color:var(--green)">🐂 Il Toro (Bull Advocate)</div>
+        <div class="analogy-text" style="color:var(--text2)">
+          Costruisce il caso migliore possibile <em>per</em> fare il trade. Cita dati concreti dallo stato del sistema: "Il sentiment è positivo, il tecnico su 4 timeframe è allineato, c'è un catalyst positivo sugli utili, i volumi stanno crescendo..."
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="analogy" style="border-color:rgba(244,114,182,.2);background:rgba(244,114,182,.04)">
+        <div class="analogy-label" style="color:var(--pink)">🐻 L'Orso (Bear Advocate)</div>
+        <div class="analogy-text" style="color:var(--text2)">
+          Trova tutto quello che può andare storto. "Il VIX sta salendo, il settore macro è difensivo, il rapporto rischio/rendimento non è eccezionale, c'è un supporto importante appena sotto che potrebbe non tenere..."
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hbox" style="background:rgba(129,140,248,.06);border:1px solid rgba(129,140,248,.2)">
+    <div style="font-size:.78rem;font-family:'JetBrains Mono',monospace;color:var(--indigo);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px">⚖️ Il Facilitatore (Sonnet)</div>
+    <div style="font-size:.9rem;color:var(--text2);line-height:1.75">
+      Dopo due round di dibattito, il Facilitatore legge tutto e decide. Dà un verdetto con un punteggio di confidenza da 0 a 100.
+      <strong style="color:var(--text)">Se la confidenza è sotto 50, il verdetto è automaticamente "incerto"</strong> —
+      e il trade viene bloccato. Non si forza mai un'opinione quando i dati non sono chiari.
+    </div>
+  </div>
+</div>
+
+
+<!-- ── 5. LA GESTIONE DEL RISCHIO ─────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">05</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Come gestisce il rischio</h2>
+  <p class="section-desc">
+    APEX ha più livelli di protezione del capitale — come le pareti di sicurezza di un reattore.
+    Un errore di giudizio in un livello viene bloccato dal successivo.
+  </p>
+
+  <div class="metric-row">
+    <div class="metric">
+      <div class="metric-val" style="color:var(--pink)">2%</div>
+      <div class="metric-lbl">MAX POSIZIONE</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val" style="color:var(--yellow)">1.5×</div>
+      <div class="metric-lbl">MIN RISK/REWARD</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val" style="color:var(--cyan)">3/6</div>
+      <div class="metric-lbl">ACCORDO MINIMO SWARM</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val" style="color:var(--green)">0.80</div>
+      <div class="metric-lbl">MAX CORRELAZIONE</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val" style="color:var(--orange)">VIX≥35</div>
+      <div class="metric-lbl">BLOCCO AUTOMATICO</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val" style="color:var(--indigo)">1000</div>
+      <div class="metric-lbl">SIMULAZIONI MC</div>
+    </div>
+  </div>
+
+  <div class="g2" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-title"><span>🎚️</span> Pesi adattivi per regime</div>
+      <div class="card-desc">
+        In mercato tranquillo (Bull + VIX basso), i tre gestori del rischio hanno peso equilibrato: 30% aggressivo, 40% neutro, 30% conservativo.<br><br>
+        In pieno panico (VIX &gt; 35), il peso cambia drasticamente: <strong style="color:var(--pink)">75% conservativo, 20% neutro, 5% aggressivo</strong>. Il sistema si difende da solo.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🔗</span> Blocco correlazione</div>
+      <div class="card-desc">
+        Prima di aprire un nuovo trade, il sistema calcola quanto l'azione è correlata a quelle già in portafoglio negli ultimi 60 giorni. Se la correlazione supera l'80%, blocca: avere due posizioni identiche è come non diversificare.
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title"><span>📏</span> Formula di Kelly</div>
+      <div class="card-desc">
+        La dimensione di ogni trade non è fissa ma calcolata matematicamente in base alla probabilità di vincita storica e al rapporto guadagno/perdita. Il risultato è poi ridotto al 40% (versione prudente) e mai superiore al 2% del portafoglio.
+      </div>
+    </div>
+    <div class="card" style="border-color:rgba(129,140,248,.25);background:rgba(129,140,248,.04)">
+      <div class="card-title"><span>🎲</span> Monte Carlo — il tetto del VaR</div>
+      <div class="card-desc">
+        Prima che i gestori del rischio parlino, il sistema lancia <strong style="color:var(--indigo)">1000 simulazioni GBM</strong> sull'azione: ogni simulazione proietta il prezzo su 5 giorni partendo dall'entry, tenendo conto della volatilità storica reale.<br><br>
+        Da queste simulazioni estrae: probabilità di raggiungere il target, probabilità di toccare lo stop, VaR al 95% e CVaR. <strong style="color:var(--text)">Se la size suggerita dalla Kelly supererebbe il budget di VaR (1% del portafoglio in un giorno), viene ridotta automaticamente</strong> — prima ancora che l'AI esprima un parere. È un freno di emergenza puramente matematico.
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── 6. L'APPRENDIMENTO ──────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">06</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Come impara dai propri errori</h2>
+  <p class="section-desc">
+    APEX non è statico. Dopo ogni trade chiuso, attiva un meccanismo di riflessione
+    che aggiorna il suo comportamento futuro su tre livelli distinti.
+    Col tempo, diventa più bravo — automaticamente.
+  </p>
+
+  <div>
+    <div class="learn-step">
+      <div class="learn-num" style="background:rgba(34,211,238,.1);color:var(--cyan)">01</div>
+      <div>
+        <div class="learn-title">Claude Sonnet "fa il punto"</div>
+        <div class="learn-desc">
+          Subito dopo la chiusura di un trade (vincita o perdita), Claude Sonnet riceve il resoconto completo:
+          quale segnale c'era, cosa ha detto il dibattito, cosa è successo poi.
+          Identifica quali agenti avevano ragione, quali torto, e produce una lezione concreta:
+          <em>"In questo tipo di mercato laterale, il segnale tecnico ha fuorviato — l'agente macroeconomico aveva ragione."</em>
+        </div>
+      </div>
+    </div>
+    <div class="learn-step">
+      <div class="learn-num" style="background:rgba(192,132,252,.1);color:var(--purple)">02</div>
+      <div>
+        <div class="learn-title">I pesi degli specialisti si aggiornano</div>
+        <div class="learn-desc">
+          Ogni agente del Layer 1 ha un "peso" nel voto finale. Questo peso cambia in base alla sua accuratezza storica.
+          Se il tecnico sbaglia continuamente in mercati in laterale, il suo peso si riduce.
+          Se il flusso delle opzioni anticipa correttamente i movimenti, il suo peso cresce.
+          Il sistema sa da solo chi ascoltare di più — per regime di mercato.
+        </div>
+      </div>
+    </div>
+    <div class="learn-step">
+      <div class="learn-num" style="background:rgba(251,146,60,.1);color:var(--orange)">03</div>
+      <div>
+        <div class="learn-title">Il trade va in memoria semantica (ChromaDB)</div>
+        <div class="learn-desc">
+          Ogni trade completato viene trasformato in un "ricordo" e salvato in un database vettoriale.
+          Non è una semplice lista: è una memoria che capisce il significato.
+          La prossima volta che APEX analizza un trade simile (stessa strategia, stesso tipo di mercato),
+          recupera i 3 precedenti più simili e li porta nel dibattito come contesto storico.
+        </div>
+      </div>
+    </div>
+    <div class="learn-step">
+      <div class="learn-num" style="background:rgba(129,140,248,.1);color:var(--indigo)">04</div>
+      <div>
+        <div class="learn-title">Il modello di rinforzo migliora con l'esperienza</div>
+        <div class="learn-desc">
+          Il Layer 6 (DRL) funziona come un giocatore di scacchi che impara dall'esperienza.
+          Ogni decisione presa viene registrata insieme al risultato ottenuto.
+          Nel tempo, il modello PPO capisce da solo quali "situazioni" portano a buoni trade
+          e quali sono trappole — senza che nessuno glielo spieghi esplicitamente.
+          Ha un modello separato per ogni tipo di mercato (Bull tranquillo, Bear, laterale, panico).
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── 7. LE STRATEGIE ─────────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">07</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Le 5 strategie di trading</h2>
+  <p class="section-desc">
+    Il Layer 2 sceglie la tecnica di entrata più appropriata per il momento.
+    Ogni strategia ha una situazione ideale — usarne una fuori contesto è come
+    usare la bussola durante un terremoto.
+  </p>
+
+  <div style="margin-bottom:12px">
+    <div class="data-src">
+      <div class="data-src-ico">🔴</div>
+      <div>
+        <div class="data-src-name">Filtro Tudor (blocco prioritario)</div>
+        <div class="data-src-desc">Ispirato a Paul Tudor Jones. Se il VIX (indice della paura) supera 35 — panico vero — <strong>nessuna strategia viene eseguita</strong>. Il sistema va in modalità difensiva totale. Anche con VIX tra 25 e 35, solo trade in linea con il trend principale sono permessi.</div>
+      </div>
+    </div>
+    <div class="data-src">
+      <div class="data-src-ico">🟣</div>
+      <div>
+        <div class="data-src-name">ORB — Opening Range Breakout</div>
+        <div class="data-src-desc">Nei primi 30 minuti di apertura (9:30–10:00), il mercato definisce un "range". Se il prezzo esce da quel range con forza tra le 10:00 e le 12:00, è un segnale. Classica strategia da apertura.</div>
+      </div>
+    </div>
+    <div class="data-src">
+      <div class="data-src-ico">🟡</div>
+      <div>
+        <div class="data-src-name">Gap & Go (Ross Cameron)</div>
+        <div class="data-src-desc">Quando un'azione apre con un gap &gt;3% rispetto alla chiusura precedente, con volumi forti, si entra in direzione del gap. Il mercato spesso continua il movimento nelle prime ore.</div>
+      </div>
+    </div>
+    <div class="data-src">
+      <div class="data-src-ico">🔵</div>
+      <div>
+        <div class="data-src-name">Minervini SEPA/VCP</div>
+        <div class="data-src-desc">Ispirato a Mark Minervini. Cerca azioni vicino ai massimi di 52 settimane, con trend solido e contrazione dei volumi (il "coil" prima del rimbalzo). Funziona meglio in mercato toro tranquillo.</div>
+      </div>
+    </div>
+    <div class="data-src">
+      <div class="data-src-ico">🟢</div>
+      <div>
+        <div class="data-src-name">VWAP Reversion</div>
+        <div class="data-src-desc">Quando il prezzo si allontana troppo dalla media ponderata per i volumi (VWAP), tende a tornare. Si entra contro il movimento, puntando al ritorno alla media. Funziona in mercati laterali senza catalizzatori forti.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── 8. DATI ESTERNI ─────────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">08</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Da dove arrivano i dati</h2>
+  <p class="section-desc">
+    APEX non inventa nulla — ogni analisi si basa su dati reali aggiornati.
+    Ecco le fonti principali.
+  </p>
+
+  <div class="g2">
+    <div>
+      <div class="data-src">
+        <div class="data-src-ico">📡</div>
+        <div>
+          <div class="data-src-name">Polygon.io</div>
+          <div class="data-src-desc">La fonte principale. Prezzi minuto per minuto, dati giornalieri storici, stato del mercato (aperto/chiuso), indice VIX, snapshot sulle opzioni. Usato da quasi tutti i layer.</div>
+        </div>
+      </div>
+      <div class="data-src">
+        <div class="data-src-ico">📰</div>
+        <div>
+          <div class="data-src-name">Finnhub</div>
+          <div class="data-src-desc">Notizie aziendali degli ultimi giorni, dati di earnings (utili), movimenti degli insider (dirigenti che comprano/vendono le proprie azioni).</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="data-src">
+        <div class="data-src-ico">📄</div>
+        <div>
+          <div class="data-src-name">SEC EDGAR</div>
+          <div class="data-src-desc">Archivio pubblico della SEC. APEX legge i transcript delle conference call degli earnings per l'analisi del sentiment — ciò che i manager dicono (e come lo dicono) conta quanto i numeri.</div>
+        </div>
+      </div>
+      <div class="data-src">
+        <div class="data-src-ico">🌑</div>
+        <div>
+          <div class="data-src-name">Dark Pool Monitor</div>
+          <div class="data-src-desc">I "dark pool" sono piattaforme private dove i grandi fondi eseguono ordini enormi senza muovere il mercato. Il modulo di analisi li intercetta per capire se c'è "smart money" in movimento.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── 9. BUDGET AI ────────────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">09</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Quante chiamate AI per ogni trade</h2>
+  <p class="section-desc">
+    Non tutte le AI sono uguali. APEX usa modelli diversi per compiti diversi:
+    i più potenti (e costosi) dove serve ragionamento profondo,
+    i più veloci dove serve solo classificare rapidamente.
+  </p>
+
+  <table class="llm-table">
+    <thead>
+      <tr>
+        <th>Layer</th>
+        <th>Compito</th>
+        <th>Modello AI</th>
+        <th>Perché questo modello</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Layer 1 — Catalyst</td>
+        <td>Legge notizie M&amp;A e catalizzatori</td>
+        <td><span class="model-badge" style="background:rgba(74,222,128,.1);color:var(--green)">Haiku</span></td>
+        <td style="color:var(--text2)">Velocissimo ed economico — classificazione semplice</td>
+      </tr>
+      <tr>
+        <td>Layer 1 — Sentiment</td>
+        <td>Analizza il tono delle notizie</td>
+        <td><span class="model-badge" style="background:rgba(74,222,128,.1);color:var(--green)">Haiku</span></td>
+        <td style="color:var(--text2)">NLP su testi brevi — non serve Opus</td>
+      </tr>
+      <tr>
+        <td>Layer 3 — Bull × 2</td>
+        <td>Costruisce il caso rialzista (2 round)</td>
+        <td><span class="model-badge" style="background:rgba(251,146,60,.1);color:var(--orange)">Opus</span></td>
+        <td style="color:var(--text2)">Ragionamento profondo — qui la qualità dell'argomento conta</td>
+      </tr>
+      <tr>
+        <td>Layer 3 — Bear × 2</td>
+        <td>Costruisce il caso ribassista (2 round)</td>
+        <td><span class="model-badge" style="background:rgba(251,146,60,.1);color:var(--orange)">Opus</span></td>
+        <td style="color:var(--text2)">Come sopra — serve il modello più critico disponibile</td>
+      </tr>
+      <tr>
+        <td>Layer 3 — Facilitatore</td>
+        <td>Sintetizza il dibattito e dà il verdetto</td>
+        <td><span class="model-badge" style="background:rgba(96,165,250,.1);color:var(--blue)">Sonnet</span></td>
+        <td style="color:var(--text2)">Sintesi strutturata — ottimo equilibrio velocità/qualità</td>
+      </tr>
+      <tr>
+        <td>Layer 5 — Risk Team × 3</td>
+        <td>Tre prospettive di rischio (aggressivo/neutro/conservativo)</td>
+        <td><span class="model-badge" style="background:rgba(96,165,250,.1);color:var(--blue)">Sonnet</span></td>
+        <td style="color:var(--text2)">Analisi strutturata JSON — velocità necessaria</td>
+      </tr>
+      <tr>
+        <td>Layer 5 — Fund Manager</td>
+        <td>Decisione finale sul rischio</td>
+        <td><span class="model-badge" style="background:rgba(96,165,250,.1);color:var(--blue)">Sonnet</span></td>
+        <td style="color:var(--text2)">Applica i pesi di regime e dà il go/no-go finale</td>
+      </tr>
+      <tr>
+        <td>Layer 7 — Reflection</td>
+        <td>Post-trade: cosa ha funzionato?</td>
+        <td><span class="model-badge" style="background:rgba(96,165,250,.1);color:var(--blue)">Sonnet</span></td>
+        <td style="color:var(--text2)">Eseguito dopo la chiusura — non blocca la pipeline</td>
+      </tr>
+      <tr style="border-top:1px solid var(--border2)">
+        <td style="color:var(--cyan)">Totale per trade</td>
+        <td style="color:var(--text)"><strong>11 chiamate</strong> (0 se bloccato in anticipo)</td>
+        <td>—</td>
+        <td style="color:var(--text2)">Fast-path: i layer saltano le AI se il trade è già bloccato</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+
+<!-- ── 10. IL CICLO COMPLETO ───────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">10</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Il ciclo di vita di un trade</h2>
+  <p class="section-desc">
+    Dall'apertura alla chiusura, ogni trade lascia una traccia completa
+    che alimenta il miglioramento continuo del sistema.
+  </p>
+
+  <div class="decision-tree">
+    <span class="comment"># Ogni richiesta POST /apex/run {ticker: "AAPL"}</span><br><br>
+    <span class="node">APEX.run("AAPL")</span><br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 7a</span> → cerca trade simili in memoria ...<br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 0 </span> → regime: Bull / Medium / VIX=18.4<br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 1 </span> → Swarm: BULLISH (conf=72, score=+0.42)<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  macro=bullish, tecnico=bullish, micro=bullish<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  catalyst=neutral, sentiment=bullish, options=neutral<br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 2 </span> → strategia: "minervini_vcp" (conf=78, setup=A)<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  entry=182.40, stop=179.20, target1=188.00<br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 3 </span> → dibattito 2+2 round<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  verdetto: <span class="ok">BULLISH</span> (conf=71)<br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 4 </span> → gate 1: <span class="ok">✓</span> (bullish, non incerto)<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  gate 2: <span class="ok">✓</span> (4/6 agenti concordano)<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  gate 3: <span class="ok">✓</span> (R:R = 1.75, minimo 1.5)<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  Kelly size: 1.2% del portafoglio<br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 5 </span> → Risk Team:<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  seeking=proceed (1.4%), neutral=proceed (1.1%), conservative=proceed (0.8%)<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  fund manager → <span class="ok">PROCEED</span> (size=1.1%, dominant=neutral)<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  correlazione: <span class="ok">max=0.31 — OK</span><br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 6 </span> → DRL: action=<span class="ok">LONG</span> (conf=0.68, deferred=false)<br>
+    &nbsp;&nbsp;└── <span class="ok">✅ PROCEED</span> → aperto paper trade #447<br><br>
+    <span class="comment"># ... ore dopo ...</span><br><br>
+    <span class="node">APEX.close_trade(447, exit_price=188.20, reason="hit_target1")</span><br>
+    &nbsp;&nbsp;├── P&amp;L: <span class="ok">+3.2%</span> su posizione (1.1% portafoglio → +0.035%)<br>
+    &nbsp;&nbsp;├── <span class="comment">Layer 7b</span> → riflessione Sonnet:<br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  tecnico=<span class="ok">correct</span>, micro=<span class="ok">correct</span>, macro=<span class="ok">correct</span><br>
+    &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  lezione: "VCP in Bull/Medium altamente affidabile"<br>
+    &nbsp;&nbsp;├── SwarmAgentWeight aggiornati (+peso tecnico, +peso micro)<br>
+    &nbsp;&nbsp;└── Trade salvato in ChromaDB per memoria futura<br>
+  </div>
+</div>
+
+
+<!-- ── 11. STATO ATTUALE ────────────────────────────────────────────────── -->
+<div class="section">
+  <div class="sl"><div class="sl-num">11</div><div class="sl-line"></div></div>
+  <h2 class="section-title">Stato attuale e prossimi passi</h2>
+  <p class="section-desc">
+    APEX è completamente costruito e funzionante in modalità simulata (paper trading).
+    Nessun denaro reale è coinvolto — tutti i trade sono virtuali.
+  </p>
+
+  <div class="g2">
+    <div>
+      <div class="hbox" style="background:rgba(74,222,128,.06);border:1px solid rgba(74,222,128,.2)">
+        <div style="font-size:.72rem;font-family:'JetBrains Mono',monospace;color:var(--green);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px">✅ Completato oggi</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;font-size:.84rem;color:var(--text2)">
+          <li>→ Tutti gli 8 layer implementati e collegati</li>
+          <li>→ LangGraph pipeline completa (memoria → regime → swarm → strategia → dibattito → trader → rischio → DRL → decisione)</li>
+          <li>→ Database con 5 nuove tabelle APEX</li>
+          <li>→ Sistema di apprendimento: pesi agenti, ChromaDB, DRL experience</li>
+          <li>→ API REST: <code style="font-family:'JetBrains Mono',monospace;font-size:.78rem;background:var(--s3);padding:1px 6px;border-radius:4px">POST /apex/run</code>, close trade, regime, signals</li>
+          <li>→ Scheduler orario per aggiornamento regime</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="hbox" style="background:rgba(251,191,36,.05);border:1px solid rgba(251,191,36,.2)">
+        <div style="font-size:.72rem;font-family:'JetBrains Mono',monospace;color:var(--yellow);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px">🔜 Prossimi passi</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;font-size:.84rem;color:var(--text2)">
+          <li>→ Fase di "rodaggio" in paper trading: accumulare trade storici per addestrare il DRL</li>
+          <li>→ Verifica dei risultati: quali strategie funzionano meglio per regime</li>
+          <li>→ Integrazione Alpaca per ordini reali (quando il paper trading dimostra edge)</li>
+          <li>→ Dashboard web per monitorare trade, segnali e pesi degli agenti in tempo reale</li>
+          <li>→ Walk-forward validation sui dati storici</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── FOOTER ──────────────────────────────────────────────────────────── -->
+<div class="footer">
+  <div style="font-size:1.1rem;font-weight:700;margin-bottom:8px;color:var(--text2)">APEX — Autonomous Performance EXecution</div>
+  AI Hedge Fund · Documento generato il 7 Aprile 2026<br>
+  Sistema in paper trading · Nessun denaro reale coinvolto<br><br>
+  <span style="color:rgba(255,255,255,.15)">──────────────────────────────────────────</span>
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "bull": {
+    "cvar_budget_pct": 0.02,
+    "kelly_fraction": 0.25,
+    "var_budget_pct": 0.02,
+    "label": "Bull"
+  },
+  "bear": {
+    "cvar_budget_pct": 0.008,
+    "kelly_fraction": 0.15,
+    "var_budget_pct": 0.008,
+    "label": "Bear"
+  },
+  "high_volatility": {
+    "cvar_budget_pct": 0.012,
+    "kelly_fraction": 0.20,
+    "var_budget_pct": 0.012,
+    "label": "High Volatility"
+  },
+  "unknown": {
+    "cvar_budget_pct": 0.015,
+    "kelly_fraction": 0.20,
+    "var_budget_pct": 0.015,
+    "label": "Unknown"
+  }
+}

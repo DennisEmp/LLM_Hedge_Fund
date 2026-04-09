@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Hedge Fund — Documento di Progetto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #08101e; --bg2: #0b1525; --s1: #101d30; --s2: #152238; --s3: #1a2840;
+  --border: rgba(255,255,255,.07); --border2: rgba(255,255,255,.13);
+  --text: #e8edf8; --text2: #b2bdd4; --muted: #6b7a96; --faint: #233049;
+  --blue: #60a5fa; --green: #4ade80; --yellow: #fbbf24; --purple: #c084fc;
+  --cyan: #22d3ee; --pink: #f472b6; --orange: #fb923c; --indigo: #818cf8;
+  --r: 12px; --r2: 20px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: linear-gradient(rgba(96,165,250,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96,165,250,.025) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.page { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; padding: 0 40px 120px; }
+
+/* ── COVER ── */
+.cover {
+  min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+  padding: 80px 0 60px; border-bottom: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.cover::before {
+  content: ''; position: absolute; top: -200px; right: -200px;
+  width: 700px; height: 700px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(99,102,241,.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+.cover::after {
+  content: ''; position: absolute; bottom: -100px; left: -100px;
+  width: 500px; height: 500px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(34,211,238,.04) 0%, transparent 70%);
+  pointer-events: none;
+}
+.cover-eyebrow {
+  font-family: 'JetBrains Mono', monospace; font-size: .75rem; font-weight: 600;
+  letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 24px; display: flex; align-items: center; gap: 12px;
+}
+.cover-eyebrow::before {
+  content: ''; width: 32px; height: 2px;
+  background: linear-gradient(90deg, var(--blue), var(--purple));
+}
+.cover-title {
+  font-size: 4.5rem; font-weight: 900; letter-spacing: -.04em; line-height: 1.0;
+  margin-bottom: 28px;
+  background: linear-gradient(135deg, #e8edf8 0%, #818cf8 50%, #60a5fa 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.cover-sub {
+  font-size: 1.25rem; color: var(--text2); max-width: 700px; line-height: 1.7;
+  margin-bottom: 40px; font-weight: 400;
+}
+.cover-stats {
+  display: flex; gap: 40px; flex-wrap: wrap;
+  padding: 28px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  margin-bottom: 40px;
+}
+.cstat-val { font-size: 2.4rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; line-height: 1; margin-bottom: 4px; }
+.cstat-lab { font-size: .78rem; color: var(--muted); letter-spacing: .06em; }
+.cover-tags { display: flex; flex-wrap: wrap; gap: 10px; }
+.ctag {
+  padding: 6px 14px; border-radius: 100px; font-size: .78rem; font-weight: 600;
+  border: 1px solid; letter-spacing: .02em;
+}
+
+/* ── SECTION LABEL ── */
+.section { padding: 72px 0 0; }
+.sl {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 28px;
+  font-family: 'JetBrains Mono', monospace; font-size: .7rem; font-weight: 700;
+  letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+}
+.sl-num {
+  width: 28px; height: 28px; border-radius: 8px; background: var(--s3);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text2); font-size: .7rem; font-weight: 700; flex-shrink: 0;
+}
+.sl-line { flex: 1; height: 1px; background: var(--border); }
+.section-title { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; margin-bottom: 12px; }
+.section-desc { font-size: .95rem; color: var(--text2); max-width: 820px; line-height: 1.7; margin-bottom: 32px; }
+
+/* ── CARD ── */
+.card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 26px 28px;
+  transition: all 200ms ease;
+}
+.card:hover { background: var(--s2); border-color: var(--border2); transform: translateY(-2px); }
+.card-title {
+  font-size: 1rem; font-weight: 700; margin-bottom: 10px;
+  display: flex; align-items: center; gap: 10px;
+}
+.card-desc { font-size: .82rem; color: var(--text2); line-height: 1.65; }
+
+/* ── GRIDS ── */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.g5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.g6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+
+/* ── LAYER DIAGRAM ── */
+.layers { display: flex; flex-direction: column; gap: 2px; }
+.layer {
+  display: grid; grid-template-columns: 200px 1fr;
+  border-radius: var(--r); overflow: hidden; border: 1px solid var(--border);
+  transition: all 180ms ease;
+}
+.layer:hover { border-color: var(--border2); }
+.layer-label {
+  padding: 18px 20px; display: flex; flex-direction: column; justify-content: center;
+  border-right: 1px solid var(--border);
+}
+.layer-num { font-family: 'JetBrains Mono', monospace; font-size: .6rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.layer-name { font-size: .9rem; font-weight: 700; }
+.layer-body {
+  padding: 16px 20px; display: flex; align-items: center;
+  flex-wrap: wrap; gap: 8px;
+}
+.lchip {
+  padding: 4px 10px; border-radius: 7px; font-size: .72rem; font-weight: 600;
+  border: 1px solid;
+}
+
+/* ── AGENT CARD ── */
+.ag-group { margin-bottom: 32px; }
+.ag-group-title {
+  font-size: 1.1rem; font-weight: 700; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 10px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.ag {
+  background: var(--s1); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 16px 16px 14px; transition: all 180ms ease;
+}
+.ag:hover { background: var(--s2); transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+.ag-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.ag-ico { font-size: 1.3rem; }
+.ag-status {
+  font-family: 'JetBrains Mono', monospace; font-size: .58rem; font-weight: 700;
+  padding: 2px 7px; border-radius: 5px; letter-spacing: .04em;
+}
+.s-live { background: rgba(74,222,128,.12); color: var(--green); border: 1px solid rgba(74,222,128,.25); }
+.s-new { background: rgba(34,211,238,.12); color: var(--cyan); border: 1px solid rgba(34,211,238,.25); }
+.ag-name { font-size: .85rem; font-weight: 700; margin-bottom: 4px; }
+.ag-style { font-size: .72rem; color: var(--muted); line-height: 1.45; }
+
+/* ── API TABLE ── */
+.api-table { width: 100%; border-collapse: collapse; }
+.api-table th {
+  text-align: left; padding: 12px 16px;
+  font-family: 'JetBrains Mono', monospace; font-size: .65rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--border); background: var(--s1);
+}
+.api-table td { padding: 13px 16px; font-size: .82rem; border-bottom: 1px solid rgba(255,255,255,.04); vertical-align: top; color: var(--text2); }
+.api-table tr:hover td { background: rgba(255,255,255,.02); }
+.api-name { font-weight: 700; color: var(--text); }
+.tier-badge {
+  font-family: 'JetBrains Mono', monospace; font-size: .6rem; font-weight: 700;
+  padding: 2px 8px; border-radius: 5px;
+}
+
+/* ── TECHNIQUE ── */
+.tech-item {
+  background: var(--s1); border: 1px solid var(--border); border-radius: var(--r2);
+  padding: 22px 24px; margin-bottom: 12px; transition: all 180ms ease;
+}
+.tech-item:hover { background: var(--s2); border-color: var(--border2); }
+.tech-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+.tech-name { font-size: .95rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.tech-origin { font-family: 'JetBrains Mono', monospace; font-size: .65rem; color: var(--muted); margin-top: 3px; }
+.tech-desc { font-size: .82rem; color: var(--text2); line-height: 1.65; margin-bottom: 10px; }
+.tech-trading { font-size: .8rem; color: var(--text2); line-height: 1.6; padding: 12px 14px; border-radius: var(--r); margin-top: 10px; }
+.tech-trading strong { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; display: block; margin-bottom: 4px; font-family: 'JetBrains Mono', monospace; }
+
+/* ── ROADMAP ── */
+.rm-item {
+  display: grid; grid-template-columns: 180px 1fr;
+  gap: 24px; padding: 24px 0;
+  border-bottom: 1px solid var(--border); align-items: start;
+}
+.rm-item:last-child { border-bottom: none; }
+.rm-phase { font-family: 'JetBrains Mono', monospace; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.rm-phase-num { font-size: 2rem; font-weight: 800; line-height: 1; margin: 4px 0 8px; }
+.rm-timeline { font-size: .75rem; color: var(--muted); }
+.rm-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+.rm-desc { font-size: .82rem; color: var(--text2); line-height: 1.65; margin-bottom: 14px; }
+.rm-items { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.rm-items li {
+  font-size: .75rem; padding: 4px 10px; border-radius: 7px;
+  background: var(--s2); border: 1px solid var(--border); color: var(--text2);
+}
+
+/* ── DIVIDER ── */
+.divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+/* ── HIGHLIGHT BOX ── */
+.hbox {
+  border-radius: var(--r2); padding: 24px 28px; margin-bottom: 20px;
+}
+
+/* ── METRIC ROW ── */
+.metric-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.metric {
+  flex: 1; min-width: 140px; background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 18px 20px; text-align: center;
+}
+.metric-val { font-size: 1.9rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; line-height: 1; margin-bottom: 4px; }
+.metric-lbl { font-size: .72rem; color: var(--muted); letter-spacing: .05em; }
+
+/* ── FLOW ── */
+.flow { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
+.flow-step {
+  background: var(--s2); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 14px 18px; flex: 1; min-width: 120px; text-align: center;
+  transition: all 180ms ease;
+}
+.flow-step:hover { background: var(--s3); border-color: var(--border2); }
+.flow-ico { font-size: 1.4rem; margin-bottom: 6px; }
+.flow-nm { font-size: .8rem; font-weight: 700; }
+.flow-d { font-size: .7rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+.flow-arrow { font-size: 1.2rem; color: var(--faint); padding: 0 8px; flex-shrink: 0; }
+
+/* ── FOOTER ── */
+.footer {
+  margin-top: 100px; padding: 40px 0;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.footer-title { font-size: 1.2rem; font-weight: 700; }
+.footer-sub { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+.footer-ver { font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- ══════════════════ COVER ══════════════════ -->
+<div class="cover">
+  <div class="cover-eyebrow">Documento di Progetto · Versione 2.0 · Aprile 2026</div>
+  <h1 class="cover-title">AI Hedge Fund</h1>
+  <p class="cover-sub">
+    Un sistema multi-agente di analisi finanziaria e trading algoritmico, costruito su modelli linguistici avanzati (LLM), dati alternativi e un ciclo di auto-apprendimento continuo. Ogni agente simula il ragionamento di un investitore reale — e impara dai propri errori nel tempo.
+  </p>
+  <div class="cover-stats">
+    <div>
+      <div class="cstat-val" style="color:var(--blue)">34</div>
+      <div class="cstat-lbl">Agenti totali (live + da costruire)</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--green)">6</div>
+      <div class="cstat-lbl">Layer architetturali</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--purple)">11</div>
+      <div class="cstat-lbl">Tecniche di auto-apprendimento</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--yellow)">8+</div>
+      <div class="cstat-lbl">Sorgenti dati integrate</div>
+    </div>
+    <div>
+      <div class="cstat-val" style="color:var(--cyan)">5</div>
+      <div class="cstat-lbl">Livelli di conferma richiesti</div>
+    </div>
+  </div>
+  <div class="cover-tags">
+    <span class="ctag" style="background:rgba(96,165,250,.1);color:var(--blue);border-color:rgba(96,165,250,.2)">Multi-Agent LLM</span>
+    <span class="ctag" style="background:rgba(74,222,128,.1);color:var(--green);border-color:rgba(74,222,128,.2)">Algorithmic Trading</span>
+    <span class="ctag" style="background:rgba(192,132,252,.1);color:var(--purple);border-color:rgba(192,132,252,.2)">Self-Learning AI</span>
+    <span class="ctag" style="background:rgba(251,191,36,.1);color:var(--yellow);border-color:rgba(251,191,36,.2)">Real-Time Data</span>
+    <span class="ctag" style="background:rgba(34,211,238,.1);color:var(--cyan);border-color:rgba(34,211,238,.2)">Alternative Data</span>
+    <span class="ctag" style="background:rgba(248,113,113,.1);color:#f87171;border-color:rgba(248,113,113,.2)">Python · FastAPI · SQLite</span>
+    <span class="ctag" style="background:rgba(165,180,252,.1);color:var(--indigo);border-color:rgba(165,180,252,.2)">Cloud-Native · Oracle / GCP</span>
+  </div>
+</div>
+
+<!-- ══════════════════ 01 — VISIONE ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">01</span> Visione del Progetto<span class="sl-line"></span></div>
+  <h2 class="section-title">Cosa è, e perché è diverso</h2>
+  <p class="section-desc">AI Hedge Fund non è un bot che segue regole fisse o indicatori statici. È un sistema che pensa, discute, decide e — nel tempo — impara. Ogni analisi è il risultato di più agenti specializzati che ragionano in parallelo, confrontano prospettive contrastanti e convergono verso una decisione ponderata. La struttura imita ciò che fanno i migliori team di gestione fondi al mondo: divisione del lavoro, dibattito interno, risk management indipendente.</p>
+
+  <div class="g3">
+    <div class="card" style="border-top:3px solid var(--blue)">
+      <div class="card-title"><span>🧠</span> Intelligenza Distribuita</div>
+      <div class="card-desc">Ogni agente porta una prospettiva diversa — value, growth, quant, macro, tecnica, sentiment. Nessun singolo punto di vista domina. Le decisioni emergono dal consenso pesato di più ragionamenti indipendenti.</div>
+    </div>
+    <div class="card" style="border-top:3px solid var(--green)">
+      <div class="card-title"><span>📈</span> Dati di Qualità Istituzionale</div>
+      <div class="card-desc">Il sistema integra dati intraday in tempo reale, fondamentali storici, options flow, dark pool activity, insider trading, social sentiment e news — la stessa combinazione usata dai family office e dai small hedge fund.</div>
+    </div>
+    <div class="card" style="border-top:3px solid var(--purple)">
+      <div class="card-title"><span>🔄</span> Apprendimento Continuo</div>
+      <div class="card-desc">Ogni trade viene tracciato. Ogni outcome verificato. Ogni agente riflette sui propri errori e successi, aggiorna le proprie lezioni interne e migliora progressivamente la qualità del ragionamento — senza richiedere re-training del modello.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 02 — ARCHITETTURA ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">02</span> Architettura del Sistema<span class="sl-line"></span></div>
+  <h2 class="section-title">6 Layer, dalla Fonte al Trade</h2>
+  <p class="section-desc">Il sistema è strutturato in livelli sovrapposti, ciascuno responsabile di una fase specifica del processo decisionale. I dati entrano dal basso, vengono arricchiti e filtrati a ogni layer, fino ad arrivare alla decisione finale del Portfolio Manager.</p>
+
+  <div class="layers">
+    <div class="layer" style="background:rgba(232,121,249,.04);border-color:rgba(232,121,249,.18)">
+      <div class="layer-label" style="background:rgba(232,121,249,.05)">
+        <div class="layer-num">Layer 0</div>
+        <div class="layer-name" style="color:#e879f9">Sorgenti Dati</div>
+      </div>
+      <div class="layer-body">
+        <span class="lchip" style="background:rgba(232,121,249,.08);color:#e879f9;border-color:rgba(232,121,249,.2)">Polygon.io — Prezzi Real-Time</span>
+        <span class="lchip" style="background:rgba(232,121,249,.08);color:#e879f9;border-color:rgba(232,121,249,.2)">Financial Modeling Prep — Fondamentali</span>
+        <span class="lchip" style="background:rgba(232,121,249,.08);color:#e879f9;border-color:rgba(232,121,249,.2)">Finnhub — News + Analyst</span>
+        <span class="lchip" style="background:rgba(232,121,249,.08);color:#e879f9;border-color:rgba(232,121,249,.2)">Unusual Whales — Options Flow</span>
+        <span class="lchip" style="background:rgba(232,121,249,.08);color:#e879f9;border-color:rgba(232,121,249,.2)">SEC Edgar — Insider + 13F</span>
+        <span class="lchip" style="background:rgba(232,121,249,.08);color:#e879f9;border-color:rgba(232,121,249,.2)">Reddit · StockTwits · X — Social</span>
+        <span class="lchip" style="background:rgba(232,121,249,.08);color:#e879f9;border-color:rgba(232,121,249,.2)">Nasdaq Data Link — Alternative Data</span>
+      </div>
+    </div>
+    <div class="layer" style="background:rgba(251,191,36,.04);border-color:rgba(251,191,36,.18)">
+      <div class="layer-label" style="background:rgba(251,191,36,.05)">
+        <div class="layer-num">Layer 1</div>
+        <div class="layer-name" style="color:var(--yellow)">Pre-Processing</div>
+      </div>
+      <div class="layer-body">
+        <span class="lchip" style="background:rgba(251,191,36,.08);color:var(--yellow);border-color:rgba(251,191,36,.2)">Macro Bias (Sector Rotation · VIX Regime)</span>
+        <span class="lchip" style="background:rgba(251,191,36,.08);color:var(--yellow);border-color:rgba(251,191,36,.2)">Catalyst Detection (Earnings · Flow · Gap)</span>
+        <span class="lchip" style="background:rgba(251,191,36,.08);color:var(--yellow);border-color:rgba(251,191,36,.2)">Smart Money Signals (Dark Pool · Insider)</span>
+        <span class="lchip" style="background:rgba(251,191,36,.08);color:var(--yellow);border-color:rgba(251,191,36,.2)">Normalizzazione dati · Calcolo indicatori</span>
+      </div>
+    </div>
+    <div class="layer" style="background:rgba(34,211,238,.04);border-color:rgba(34,211,238,.18)">
+      <div class="layer-label" style="background:rgba(34,211,238,.05)">
+        <div class="layer-num">Layer 2</div>
+        <div class="layer-name" style="color:var(--cyan)">5 Livelli di Conferma</div>
+      </div>
+      <div class="layer-body">
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">L1 — Macro Bias</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">L2 — Catalyst</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">L3 — Tecnica Multi-Timeframe</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">L4 — Quant Check</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">L5 — Risk Check (ATR · Kelly · R:R)</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">Richiesti almeno 3/5 concordi</span>
+      </div>
+    </div>
+    <div class="layer" style="background:rgba(96,165,250,.04);border-color:rgba(96,165,250,.18)">
+      <div class="layer-label" style="background:rgba(96,165,250,.05)">
+        <div class="layer-num">Layer 3</div>
+        <div class="layer-name" style="color:var(--blue)">Agenti di Analisi</div>
+      </div>
+      <div class="layer-body">
+        <span class="lchip" style="background:rgba(96,165,250,.08);color:var(--blue);border-color:rgba(96,165,250,.2)">7 Gruppi specializzati</span>
+        <span class="lchip" style="background:rgba(96,165,250,.08);color:var(--blue);border-color:rgba(96,165,250,.2)">34 agenti totali</span>
+        <span class="lchip" style="background:rgba(96,165,250,.08);color:var(--blue);border-color:rgba(96,165,250,.2)">Ragionamento LLM per agente</span>
+        <span class="lchip" style="background:rgba(96,165,250,.08);color:var(--blue);border-color:rgba(96,165,250,.2)">Segnali + Confidence + Reasoning</span>
+        <span class="lchip" style="background:rgba(96,165,250,.08);color:var(--blue);border-color:rgba(96,165,250,.2)">6 agenti di supporto sempre attivi</span>
+      </div>
+    </div>
+    <div class="layer" style="background:rgba(253,224,71,.04);border-color:rgba(253,224,71,.18)">
+      <div class="layer-label" style="background:rgba(253,224,71,.05)">
+        <div class="layer-num">Layer 4</div>
+        <div class="layer-name" style="color:#fde047">Risk + Portfolio Mgr</div>
+      </div>
+      <div class="layer-body">
+        <span class="lchip" style="background:rgba(253,224,71,.08);color:#fde047;border-color:rgba(253,224,71,.2)">Risk Manager — ATR Stop · Kelly Sizing · Max DD</span>
+        <span class="lchip" style="background:rgba(253,224,71,.08);color:#fde047;border-color:rgba(253,224,71,.2)">Portfolio Manager — Aggregazione segnali pesati</span>
+        <span class="lchip" style="background:rgba(253,224,71,.08);color:#fde047;border-color:rgba(253,224,71,.2)">Decisione finale: BUY / SELL / HOLD</span>
+        <span class="lchip" style="background:rgba(253,224,71,.08);color:#fde047;border-color:rgba(253,224,71,.2)">Quantity · Target Price · Stop Loss · R:R</span>
+      </div>
+    </div>
+    <div class="layer" style="background:rgba(34,211,238,.04);border-color:rgba(34,211,238,.18)">
+      <div class="layer-label" style="background:rgba(34,211,238,.05)">
+        <div class="layer-num">Layer 5</div>
+        <div class="layer-name" style="color:var(--cyan)">Auto-Learning Loop</div>
+      </div>
+      <div class="layer-body">
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">Outcome tracking post-trade</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">Reflexion per ogni agente</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">Lesson Library contestuale</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">Dynamic Prompt Injection (RAG)</span>
+        <span class="lchip" style="background:rgba(34,211,238,.08);color:var(--cyan);border-color:rgba(34,211,238,.2)">Prompt Evolution automatica</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 03 — AGENTI ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">03</span> Gli Agenti<span class="sl-line"></span></div>
+  <h2 class="section-title">34 Agenti in 7 Gruppi</h2>
+  <p class="section-desc">Ogni agente è una personalità distinta con uno stile di analisi proprio, parametri di valutazione specifici e una costituzione interna di principi. Gli agenti "live" sono già operativi nel sistema; quelli "new" sono in fase di progettazione e verranno integrati progressivamente.</p>
+
+  <!-- VALUE GROUP -->
+  <div class="ag-group">
+    <div class="ag-group-title" style="color:var(--green)"><span>🏛️</span> Gruppo 1 — Value Investing</div>
+    <div class="ag-grid">
+      <div class="ag" style="border-top:2px solid var(--green)">
+        <div class="ag-head"><span class="ag-ico">🧓</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Warren Buffett</div>
+        <div class="ag-style">Moat aziendale · FCF yield · Management quality · Horizon lungo</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--green)">
+        <div class="ag-head"><span class="ag-ico">💭</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Charlie Munger</div>
+        <div class="ag-style">Mental models · Inversione del problema · Qualità + sconto</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--green)">
+        <div class="ag-head"><span class="ag-ico">📊</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Ben Graham</div>
+        <div class="ag-style">Margin of safety · Net-net · P/B · Dividend yield</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--green)">
+        <div class="ag-head"><span class="ag-ico">🎯</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Mohnish Pabrai</div>
+        <div class="ag-style">Clone investing · High conviction · Pausa su situazioni ordinarie</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--green)">
+        <div class="ag-head"><span class="ag-ico">🐻</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Michael Burry</div>
+        <div class="ag-style">Contrarian · Deep value · Distressed · Short thesis</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GROWTH GROUP -->
+  <div class="ag-group">
+    <div class="ag-group-title" style="color:var(--blue)"><span>🚀</span> Gruppo 2 — Growth Investing</div>
+    <div class="ag-grid">
+      <div class="ag" style="border-top:2px solid var(--blue)">
+        <div class="ag-head"><span class="ag-ico">🛒</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Peter Lynch</div>
+        <div class="ag-style">PEG ratio · Tenbagger · Consumer insight · GARP</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--blue)">
+        <div class="ag-head"><span class="ag-ico">🔬</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Cathie Wood</div>
+        <div class="ag-style">Disruptive tech · 5-year horizon · TAM espansivo · ARK style</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--blue)">
+        <div class="ag-head"><span class="ag-ico">🌱</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Phil Fisher</div>
+        <div class="ag-style">R&D superiore · Management culture · Scuttlebutt research</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--blue)">
+        <div class="ag-head"><span class="ag-ico">🌏</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Rakesh Jhunjhunwala</div>
+        <div class="ag-style">Emerging markets · India macro · Patience + high conviction</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--blue)">
+        <div class="ag-head"><span class="ag-ico">📈</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Kristjan Qullamaggie</div>
+        <div class="ag-style">Momentum growth · Episodic pivots · Stage analysis · Float</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MACRO GROUP -->
+  <div class="ag-group">
+    <div class="ag-group-title" style="color:var(--yellow)"><span>🌍</span> Gruppo 3 — Macro & Activist</div>
+    <div class="ag-grid">
+      <div class="ag" style="border-top:2px solid var(--yellow)">
+        <div class="ag-head"><span class="ag-ico">💹</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Stanley Druckenmiller</div>
+        <div class="ag-style">Macro global · Liquidity cycles · Sizing aggressivo · Momentum</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--yellow)">
+        <div class="ag-head"><span class="ag-ico">⚔️</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Bill Ackman</div>
+        <div class="ag-style">Activist · Short thesis pubbliche · High conviction concentrated</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--yellow)">
+        <div class="ag-head"><span class="ag-ico">🦢</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Nassim Taleb</div>
+        <div class="ag-style">Tail risk · Antifragility · Black Swan hedging · Optionality</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--yellow)">
+        <div class="ag-head"><span class="ag-ico">💰</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">George Soros</div>
+        <div class="ag-style">Reflexivity · Macro global · Currency · Sentiment-driven cycles</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--yellow)">
+        <div class="ag-head"><span class="ag-ico">🥊</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Paul Tudor Jones</div>
+        <div class="ag-style">Macro + tecnica · Drawdown control · Market ecology · 5:1 R:R</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUANT GROUP -->
+  <div class="ag-group">
+    <div class="ag-group-title" style="color:var(--purple)"><span>📐</span> Gruppo 4 — Quant & Sistematico</div>
+    <div class="ag-grid">
+      <div class="ag" style="border-top:2px solid var(--purple)">
+        <div class="ag-head"><span class="ag-ico">📉</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Aswath Damodaran</div>
+        <div class="ag-style">DCF rigoroso · Valuation frameworks · Narrativa + numeri</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--purple)">
+        <div class="ag-head"><span class="ag-ico">🐢</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Richard Dennis</div>
+        <div class="ag-style">Trend following · Turtle rules · Breakout sistemático · Cut losses</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--purple)">
+        <div class="ag-head"><span class="ag-ico">🔁</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Ed Seykota</div>
+        <div class="ag-style">Trend puro · Psicologia del mercato · Exponential moving avg</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--purple)">
+        <div class="ag-head"><span class="ag-ico">⚡</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">PEAD Agent</div>
+        <div class="ag-style">Post-Earnings Announcement Drift · Earnings surprise momentum</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--purple)">
+        <div class="ag-head"><span class="ag-ico">🤖</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">ML Predictor</div>
+        <div class="ag-style">Pattern recognition su dati storici · Price + volume modeling</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SWING GROUP -->
+  <div class="ag-group">
+    <div class="ag-group-title" style="color:var(--cyan)"><span>📊</span> Gruppo 5 — Swing Tecnico</div>
+    <div class="ag-grid">
+      <div class="ag" style="border-top:2px solid var(--cyan)">
+        <div class="ag-head"><span class="ag-ico">🏆</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Mark Minervini</div>
+        <div class="ag-style">SEPA · Supercycle stocks · Stage 2 breakout · 52W high proximity</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--cyan)">
+        <div class="ag-head"><span class="ag-ico">⚡</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">David Zanger</div>
+        <div class="ag-style">Breakout puro · Volume conferma · Melt-up patterns</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--cyan)">
+        <div class="ag-head"><span class="ag-ico">📦</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Nicolas Darvas</div>
+        <div class="ag-style">Darvas Box · Breakout con volume · High momentum sectors</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--cyan)">
+        <div class="ag-head"><span class="ag-ico">🎯</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Linda Raschke</div>
+        <div class="ag-style">Swing breve · ADX · Momentum 1–5 giorni · Market dynamics</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--cyan)">
+        <div class="ag-head"><span class="ag-ico">📐</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Technical Analyst</div>
+        <div class="ag-style">RSI · MACD · Bollinger · ADX · Support/Resistance · Multi-TF</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOMENTUM GROUP -->
+  <div class="ag-group">
+    <div class="ag-group-title" style="color:var(--orange)"><span>⚡</span> Gruppo 6 — Momentum & Breakout</div>
+    <div class="ag-grid">
+      <div class="ag" style="border-top:2px solid var(--orange)">
+        <div class="ag-head"><span class="ag-ico">👁️</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Jesse Livermore</div>
+        <div class="ag-style">Tape reading · Pivot points · Market timing · Trend leadership</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--orange)">
+        <div class="ag-head"><span class="ag-ico">⚔️</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Marty Schwartz</div>
+        <div class="ag-style">Intraday momentum · EMA 10 · Stop disciplinati · Scalping</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--orange)">
+        <div class="ag-head"><span class="ag-ico">🎰</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Steve Cohen</div>
+        <div class="ag-style">Short-term catalyst · Information edge · Quick position mgmt</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--orange)">
+        <div class="ag-head"><span class="ag-ico">💬</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">Sentiment Analyst</div>
+        <div class="ag-style">Options put/call · Short interest · Insider buys · Analyst revisions</div>
+      </div>
+      <div class="ag" style="border-top:2px solid var(--orange)">
+        <div class="ag-head"><span class="ag-ico">📰</span><span class="ag-status s-live">LIVE</span></div>
+        <div class="ag-name">News Sentiment</div>
+        <div class="ag-style">Headline scoring · NLP · Social mentions · Breaking news impact</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTRADAY GROUP -->
+  <div class="ag-group">
+    <div class="ag-group-title" style="color:#f87171"><span>🎯</span> Gruppo 7 — Intraday Puro</div>
+    <div class="ag-grid">
+      <div class="ag" style="border-top:2px solid #f87171">
+        <div class="ag-head"><span class="ag-ico">🔥</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Ross Cameron</div>
+        <div class="ag-style">Gap & Go · Small cap momentum · Float rotation · Prime ore</div>
+      </div>
+      <div class="ag" style="border-top:2px solid #f87171">
+        <div class="ag-head"><span class="ag-ico">📟</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Jamie Rotter</div>
+        <div class="ag-style">Order flow reading · DOM analysis · Market microstructure</div>
+      </div>
+      <div class="ag" style="border-top:2px solid #f87171">
+        <div class="ag-head"><span class="ag-ico">🌅</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Gap & Go Agent</div>
+        <div class="ag-style">Pre-market gap analysis · Catalyst strength · Float · Volume</div>
+      </div>
+      <div class="ag" style="border-top:2px solid #f87171">
+        <div class="ag-head"><span class="ag-ico">📊</span><span class="ag-status s-new">NEW</span></div>
+        <div class="ag-name">Volume Profile Agent</div>
+        <div class="ag-style">VPOC · Value area · High/Low volume nodes · VWAP deviation</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUPPORT AGENTS -->
+  <div class="hbox" style="background:rgba(148,163,184,.05);border:1px solid rgba(148,163,184,.15);margin-top:8px;">
+    <div style="font-size:.85rem;font-weight:700;color:#94a3b8;margin-bottom:14px;display:flex;align-items:center;gap:8px;"><span>⚙️</span> Agenti di Supporto — Sempre Attivi (non selezionabili)</div>
+    <div class="g6">
+      <div style="background:var(--s2);border-radius:var(--r);padding:12px 14px;">
+        <div style="font-size:.82rem;font-weight:700;color:#94a3b8;">Fundamentals</div>
+        <div style="font-size:.7rem;color:var(--muted);margin-top:3px;">ROE · Margini · D/E · EV</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:12px 14px;">
+        <div style="font-size:.82rem;font-weight:700;color:#94a3b8;">Technical Base</div>
+        <div style="font-size:.7rem;color:var(--muted);margin-top:3px;">RSI · MACD · BB · Volume</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:12px 14px;">
+        <div style="font-size:.82rem;font-weight:700;color:#94a3b8;">Sentiment Base</div>
+        <div style="font-size:.7rem;color:var(--muted);margin-top:3px;">Insider · Opzioni · Short</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:12px 14px;">
+        <div style="font-size:.82rem;font-weight:700;color:#94a3b8;">News Base</div>
+        <div style="font-size:.7rem;color:var(--muted);margin-top:3px;">Headlines · Score · NLP</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:12px 14px;">
+        <div style="font-size:.82rem;font-weight:700;color:#94a3b8;">Valuation</div>
+        <div style="font-size:.7rem;color:var(--muted);margin-top:3px;">DCF · P/E · EV/EBITDA</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:12px 14px;">
+        <div style="font-size:.82rem;font-weight:700;color:#94a3b8;">Growth KPI</div>
+        <div style="font-size:.7rem;color:var(--muted);margin-top:3px;">Revenue · EPS · PEG · CAC</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 04 — DATI & API ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">04</span> Dati & API<span class="sl-line"></span></div>
+  <h2 class="section-title">Stack Dati Istituzionale</h2>
+  <p class="section-desc">La qualità delle decisioni dipende direttamente dalla qualità dei dati. Il sistema è progettato per integrare sorgenti complementari che coprono ogni dimensione rilevante: prezzi, fondamentali, posizionamento istituzionale, flusso di opzioni, sentiment e alternative data.</p>
+
+  <table class="api-table">
+    <thead>
+      <tr>
+        <th>Provider</th><th>Tipo Dati</th><th>Aggiornamento</th><th>Uso nel Sistema</th><th>Tier</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="api-name">Polygon.io</span></td>
+        <td>Prezzi, tick data, opzioni, WebSocket</td>
+        <td>Real-time sub-100ms</td>
+        <td>Base price feed, intraday agents, options flow</td>
+        <td><span class="tier-badge" style="background:rgba(74,222,128,.1);color:var(--green)">CORE</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">Financial Modeling Prep</span></td>
+        <td>Fondamentali, DCF, ratios storici, earnings</td>
+        <td>Daily / On-demand</td>
+        <td>Value agents, valuation agent, earnings history</td>
+        <td><span class="tier-badge" style="background:rgba(74,222,128,.1);color:var(--green)">CORE</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">Unusual Whales</span></td>
+        <td>Options flow anomalo, dark pool, UOA</td>
+        <td>Real-time</td>
+        <td>Catalyst detection, smart money layer, momentum agents</td>
+        <td><span class="tier-badge" style="background:rgba(74,222,128,.1);color:var(--green)">CORE</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">Finnhub</span></td>
+        <td>News, earnings calendar, analyst revisions, social</td>
+        <td>Real-time</td>
+        <td>News agent, sentiment agent, catalyst detection</td>
+        <td><span class="tier-badge" style="background:rgba(74,222,128,.1);color:var(--green)">CORE</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">SEC Edgar</span></td>
+        <td>Form 4 (insider), 13F (istituzionali), 10-Q, 10-K</td>
+        <td>Filing-based</td>
+        <td>Insider signal, institutional positioning, fundamentals</td>
+        <td><span class="tier-badge" style="background:rgba(96,165,250,.1);color:var(--blue)">STANDARD</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">Nasdaq Data Link</span></td>
+        <td>Macro, earnings consensus, alternative data sets</td>
+        <td>Daily</td>
+        <td>Macro bias agent, PEAD agent, alternative data layer</td>
+        <td><span class="tier-badge" style="background:rgba(96,165,250,.1);color:var(--blue)">STANDARD</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">Twelve Data</span></td>
+        <td>100+ indicatori tecnici pre-calcolati, WebSocket</td>
+        <td>Real-time</td>
+        <td>Technical agents (riduce costo compute locale)</td>
+        <td><span class="tier-badge" style="background:rgba(96,165,250,.1);color:var(--blue)">STANDARD</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">YipitData / Earnest</span></td>
+        <td>Consumer spending reale, foot traffic, e-commerce</td>
+        <td>Weekly</td>
+        <td>Pre-earnings prediction, retail/consumer sector agents</td>
+        <td><span class="tier-badge" style="background:rgba(192,132,252,.1);color:var(--purple)">PRO</span></td>
+      </tr>
+      <tr>
+        <td><span class="api-name">Reddit · StockTwits · X</span></td>
+        <td>Social sentiment, volume mentions, hype score</td>
+        <td>Near real-time</td>
+        <td>News sentiment agent, retail sentiment scoring</td>
+        <td><span class="tier-badge" style="background:rgba(251,191,36,.1);color:var(--yellow)">FREE/LOW</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ══════════════════ 05 — ANALISI TECNICA ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">05</span> Modulo Analisi Tecnica<span class="sl-line"></span></div>
+  <h2 class="section-title">Multi-Timeframe, Multi-Indicatore</h2>
+  <p class="section-desc">L'analisi tecnica nel sistema non è un singolo segnale — è un framework a tre livelli temporali che confermano la direzione uno all'altro. Il timeframe daily stabilisce il bias direzionale, il 4H individua la zona di setup, il 15min fornisce il trigger preciso di entrata.</p>
+
+  <div class="g3" style="margin-bottom:24px;">
+    <div class="card" style="border-left:3px solid var(--blue)">
+      <div class="card-title" style="color:var(--blue)">📅 Daily — Trend Bias</div>
+      <div class="card-desc">Direzione di fondo del titolo. Posizione rispetto alle EMA 20/50/200. Stage analysis (Stage 1/2/3/4). ADX per la forza del trend. Conferma o esclude il trade dal piano generale.</div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--purple)">
+      <div class="card-title" style="color:var(--purple)">🕐 4H — Setup Zone</div>
+      <div class="card-desc">Individua la zona operativa. Supporti e resistenze significativi. MACD cross. Fibonacci retracement. Volume profile VPOC. Fornisce il contesto di rischio per il sizing.</div>
+    </div>
+    <div class="card" style="border-left:3px solid var(--cyan)">
+      <div class="card-title" style="color:var(--cyan)">⏱ 15min — Entry Trigger</div>
+      <div class="card-desc">Il segnale preciso di esecuzione. Candlestick patterns (engulfing, hammer, doji). VWAP deviation. RSI intraday. Volume anomaly. Conferma che il momentum è presente in quel momento.</div>
+    </div>
+  </div>
+
+  <div class="g4">
+    <div style="background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;">
+      <div style="font-size:.85rem;font-weight:700;color:var(--text);margin-bottom:10px;">📈 Trend</div>
+      <div style="font-size:.78rem;color:var(--muted);line-height:1.7;">EMA 9/20/50/200<br>ADX + DMI<br>Supertrend<br>Ichimoku Cloud</div>
+    </div>
+    <div style="background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;">
+      <div style="font-size:.85rem;font-weight:700;color:var(--text);margin-bottom:10px;">⚡ Momentum</div>
+      <div style="font-size:.78rem;color:var(--muted);line-height:1.7;">RSI 14 + divergenze<br>MACD (12/26/9)<br>Stochastic<br>CCI · Williams %R</div>
+    </div>
+    <div style="background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;">
+      <div style="font-size:.85rem;font-weight:700;color:var(--text);margin-bottom:10px;">📊 Volume</div>
+      <div style="font-size:.78rem;color:var(--muted);line-height:1.7;">VWAP + deviazioni<br>OBV<br>Volume Profile VPOC<br>CMF · Volume anomaly</div>
+    </div>
+    <div style="background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;">
+      <div style="font-size:.85rem;font-weight:700;color:var(--text);margin-bottom:10px;">🎯 Volatilità</div>
+      <div style="font-size:.78rem;color:var(--muted);line-height:1.7;">Bollinger Bands<br>ATR 14 (stop sizing)<br>Keltner Channels<br>VIX correlation</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 06 — NEWS & SENTIMENT ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">06</span> Modulo News & Sentiment<span class="sl-line"></span></div>
+  <h2 class="section-title">Informazione in Tempo Reale</h2>
+  <p class="section-desc">Il mercato reagisce alle informazioni — spesso prima che possano essere elaborate razionalmente. Il modulo news e sentiment intercetta questi segnali in tempo reale, li classifica per rilevanza e urgenza, e li fornisce agli agenti che ne hanno bisogno.</p>
+
+  <div class="g2">
+    <div>
+      <div class="card" style="margin-bottom:12px;border-top:2px solid var(--orange)">
+        <div class="card-title"><span>📰</span> News Scoring</div>
+        <div class="card-desc">Ogni headline ricevuta viene analizzata con NLP: sentiment (positivo/negativo/neutro), rilevanza per il ticker specifico, urgenza (breaking vs ordinario), e tipo di catalyst (earnings · guidance · M&A · regolatorio · macro). Il punteggio aggregato negli ultimi 60 e 120 minuti è il segnale principale del News Agent.</div>
+      </div>
+      <div class="card" style="border-top:2px solid var(--pink)">
+        <div class="card-title"><span>🐦</span> Social Sentiment</div>
+        <div class="card-desc">Volume delle menzioni su Reddit (WSB e oltre), StockTwits, X/Twitter. Sentiment score degli utenti con storico di accuracy verificata (expert filtering). Velocità di crescita delle menzioni come segnale di hype o fear. Google Trends per conferma del momentum retail.</div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:12px;border-top:2px solid var(--purple)">
+        <div class="card-title"><span>📋</span> Analyst Intelligence</div>
+        <div class="card-desc">Revisioni delle stime EPS degli analisti nelle ultime 4 settimane — un leading indicator potente. Upgrade/downgrade da banche d'investimento. Consensus price target e distanza dal prezzo corrente. Divergenze tra consensus e segnali interni al sistema.</div>
+      </div>
+      <div class="card" style="border-top:2px solid var(--cyan)">
+        <div class="card-title"><span>💼</span> Insider & Institutional</div>
+        <div class="card-desc">Form 4 SEC: acquisti/vendite di insider (CEO, CFO, board) nelle ultime 4–8 settimane. 13F trimestrali: posizionamento dei grandi fondi. Dark pool prints significativi da Unusual Whales. Block trades above ask (urgency signal).</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 07 — AI ENGINE ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">07</span> Motore AI<span class="sl-line"></span></div>
+  <h2 class="section-title">LLM come Cervello degli Agenti</h2>
+  <p class="section-desc">Ogni agente è un'istanza di un Large Language Model, configurata con un system prompt specifico che ne definisce la personalità, i principi di investimento, i parametri di valutazione e la costituzione operativa. Il modello non viene modificato o ri-addestrato — tutto l'apprendimento avviene tramite memoria e prompt engineering.</p>
+
+  <div class="g4" style="margin-bottom:24px;">
+    <div class="card" style="text-align:center;border-top:3px solid var(--green)">
+      <div style="font-size:1.6rem;margin-bottom:8px;">🟢</div>
+      <div style="font-weight:700;font-size:.9rem;margin-bottom:4px;color:var(--green)">GPT-4o / GPT-4.1</div>
+      <div style="font-size:.75rem;color:var(--muted)">Modello principale raccomandato. Bilanciamento ottimale qualità/velocità/costo.</div>
+    </div>
+    <div class="card" style="text-align:center;border-top:3px solid var(--blue)">
+      <div style="font-size:1.6rem;margin-bottom:8px;">🔵</div>
+      <div style="font-weight:700;font-size:.9rem;margin-bottom:4px;color:var(--blue)">o3 / o3-mini</div>
+      <div style="font-size:.75rem;color:var(--muted)">Per ragionamenti complessi, analisi quant. Chain-of-thought extended.</div>
+    </div>
+    <div class="card" style="text-align:center;border-top:3px solid var(--yellow)">
+      <div style="font-size:1.6rem;margin-bottom:8px;">🟡</div>
+      <div style="font-weight:700;font-size:.9rem;margin-bottom:4px;color:var(--yellow)">Claude 3.7 Sonnet</div>
+      <div style="font-size:.75rem;color:var(--muted)">Alternativa premium. Eccelle in ragionamenti lunghi e analisi narrative.</div>
+    </div>
+    <div class="card" style="text-align:center;border-top:3px solid var(--purple)">
+      <div style="font-size:1.6rem;margin-bottom:8px;">🟣</div>
+      <div style="font-weight:700;font-size:.9rem;margin-bottom:4px;color:var(--purple)">Ollama (locale)</div>
+      <div style="font-size:.75rem;color:var(--muted)">llama3.1, Mistral. Costo zero, latenza variabile. Per sviluppo e test.</div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-ico">📥</div>
+      <div class="flow-nm">Input Dati</div>
+      <div class="flow-d">Prezzi, fondamentali, news, segnali tecnici, opzioni flow</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-ico">💉</div>
+      <div class="flow-nm">Memory Injection</div>
+      <div class="flow-d">Lezioni passate recuperate dal DB e iniettate nel prompt</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-ico">🤔</div>
+      <div class="flow-nm">LLM Reasoning</div>
+      <div class="flow-d">Ragionamento completo con chain-of-thought visibile</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-ico">📜</div>
+      <div class="flow-nm">Self-Critique</div>
+      <div class="flow-d">L'agente verifica il proprio output contro la propria costituzione</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-ico">📤</div>
+      <div class="flow-nm">Segnale Finale</div>
+      <div class="flow-d">BUY/SELL/HOLD · Confidence % · Reasoning strutturato</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 08 — AUTO-LEARNING ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">08</span> Sistema di Auto-Apprendimento<span class="sl-line"></span></div>
+  <h2 class="section-title">Ogni Agente Impara dai Propri Trade</h2>
+  <p class="section-desc">Il sistema non cambia i pesi del modello linguistico — ciò richiederebbe GPU, dataset enormi e settimane di training. Invece, usa la stessa intelligenza del modello per riflettere sui propri errori, estrarne lezioni strutturate e iniettarle come contesto nelle analisi future. Il risultato è un agente che si comporta come un trader senior che rilegge sistematicamente il proprio diario di trading.</p>
+
+  <div class="hbox" style="background:rgba(34,211,238,.05);border:1px solid rgba(34,211,238,.18);margin-bottom:24px;">
+    <div style="display:grid;grid-template-columns:1fr 60px 1fr;gap:20px;align-items:center;">
+      <div>
+        <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#f87171;font-family:'JetBrains Mono',monospace;margin-bottom:8px;">❌ Sistema di Peso Statico (limitato)</div>
+        <div style="font-size:.85rem;color:var(--text2);line-height:1.65;">"Buffett ha fatto 6/10 call corrette — aumento il suo peso del 10% nel risk manager." Non capisce il perché. Non distingue mercati bull da bear. Non sa quando Buffett funziona e quando no. Non migliora il ragionamento.</div>
+      </div>
+      <div style="text-align:center;font-size:1.8rem;color:var(--faint)">vs</div>
+      <div>
+        <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--cyan);font-family:'JetBrains Mono',monospace;margin-bottom:8px;">✅ Sistema Reflexion + Episodic Memory</div>
+        <div style="font-size:.85rem;color:var(--text2);line-height:1.65;">"Buffett: su tech mega-cap USA con FCF yield &gt;4% in regime bull post-earnings, ho ragione 8/9 volte. In mercato incerto con VIX&gt;25 pre-FOMC ho sbagliato 6/6 call. Questo contesto specifica cambierà il mio comportamento futuro."</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tech-item" style="border-left:3px solid var(--blue)">
+    <div class="tech-head">
+      <div>
+        <div class="tech-name"><span>🪞</span> Reflexion — Il Meccanismo Base</div>
+        <div class="tech-origin">Princeton + MIT · 2023 · Fondamentale del sistema</div>
+      </div>
+      <span style="font-size:.68rem;padding:3px 9px;border-radius:6px;background:rgba(74,222,128,.12);color:var(--green);font-weight:700;font-family:'JetBrains Mono',monospace;">FASE 1</span>
+    </div>
+    <div class="tech-desc">Dopo ogni trade con outcome noto, ogni agente coinvolto viene "interrogato" dall'LLM: cosa ha analizzato, cosa ha pesato di più, cosa avrebbe potuto vedere e non ha visto. La reflection viene salvata in modo strutturato con i tag di contesto (settore, regime mercato, tipo catalyst, market cap, timeframe).</div>
+    <div class="tech-trading" style="background:rgba(96,165,250,.06);border:1px solid rgba(96,165,250,.12);">
+      <strong style="color:var(--blue)">Applicazione concreta</strong>
+      Buffett analizza META, chiama BUY a $590. Dopo 3 giorni il prezzo è a $541 (-8.3%). La notte stessa, il reflection engine chiede a Buffett: "Hai ignorato che eravamo a 48h dal FOMC con VIX a 28. Cosa avrebbe dovuto farti cambiare la decisione?" Risposta salvata: "Regola: non fare call long quando VIX &gt;24 + FOMC entro 48h — rischio macro domina tutto."
+    </div>
+  </div>
+
+  <div class="tech-item" style="border-left:3px solid var(--green)">
+    <div class="tech-head">
+      <div>
+        <div class="tech-name"><span>🗺️</span> Trajectory-Informed Memory</div>
+        <div class="tech-origin">arXiv 2603.10600 · Marzo 2026 · Tecnica più recente</div>
+      </div>
+      <span style="font-size:.68rem;padding:3px 9px;border-radius:6px;background:rgba(74,222,128,.12);color:var(--green);font-weight:700;font-family:'JetBrains Mono',monospace;">FASE 1</span>
+    </div>
+    <div class="tech-desc">Non si salva solo il risultato finale — si salva l'intera traiettoria decisionale: come l'agente ha processato i dati, quali segnali ha richiesto, dove ha cambiato idea, quali incertezze ha espresso durante il ragionamento. Da questa traiettoria si estraggono strategy tips (cosa ripetere), recovery tips (come correggere rotte simili) e optimization tips (come essere più precisi).</div>
+  </div>
+
+  <div class="tech-item" style="border-left:3px solid var(--yellow)">
+    <div class="tech-head">
+      <div>
+        <div class="tech-name"><span>🎭</span> Multi-Agent Reflexion</div>
+        <div class="tech-origin">Dicembre 2025 · Elimina il cognitive entrenchment del singolo agente</div>
+      </div>
+      <span style="font-size:.68rem;padding:3px 9px;border-radius:6px;background:rgba(251,191,36,.12);color:var(--yellow);font-weight:700;font-family:'JetBrains Mono',monospace;">FASE 2</span>
+    </div>
+    <div class="tech-desc">Un agente che riflette da solo tende a rinforzare i propri bias. La soluzione: ogni fallimento viene analizzato da più agenti con prospettive diverse. Buffett riflette sui fondamentali, il Technical Analyst sul pattern, il Macro Agent sul contesto macroeconomico. Le tre riflessioni vengono sintetizzate in una lezione multi-dimensionale superiore alla somma delle parti.</div>
+  </div>
+
+  <div class="tech-item" style="border-left:3px solid var(--purple)">
+    <div class="tech-head">
+      <div>
+        <div class="tech-name"><span>📜</span> Constitutional AI + Self-Critique</div>
+        <div class="tech-origin">Anthropic · 2022–2025 · Architettura Claude</div>
+      </div>
+      <span style="font-size:.68rem;padding:3px 9px;border-radius:6px;background:rgba(192,132,252,.12);color:var(--purple);font-weight:700;font-family:'JetBrains Mono',monospace;">FASE 1</span>
+    </div>
+    <div class="tech-desc">Prima di finalizzare ogni call, ogni agente verifica la propria analisi contro una "costituzione" di principi operativi personali — le regole che si è dato nel tempo, aggiornate automaticamente dalle proprie riflessioni. Si auto-chiede: "Questa analisi rispetta i miei principi? Cosa criticerei in questo ragionamento?" e genera una versione migliorata se necessario.</div>
+  </div>
+
+  <div class="tech-item" style="border-left:3px solid var(--cyan)">
+    <div class="tech-head">
+      <div>
+        <div class="tech-name"><span>🗂️</span> Skill Library</div>
+        <div class="tech-origin">NVIDIA/Stanford Voyager 2023 · Anthropic Standard Dicembre 2025</div>
+      </div>
+      <span style="font-size:.68rem;padding:3px 9px;border-radius:6px;background:rgba(34,211,238,.12);color:var(--cyan);font-weight:700;font-family:'JetBrains Mono',monospace;">FASE 2</span>
+    </div>
+    <div class="tech-desc">Invece di ricominciare ogni analisi da zero, ogni agente accumula procedure di analisi riusabili: "analisi_moat_saas", "check_pead_setup", "valuta_insiders_recenti". Queste skill sono pezzi di ragionamento strutturato che hanno prodotto buoni risultati in passato. Il sistema ha dimostrato -59% di token usati con +8.9% di accuracy.</div>
+  </div>
+
+  <div class="tech-item" style="border-left:3px solid var(--orange)">
+    <div class="tech-head">
+      <div>
+        <div class="tech-name"><span>🧬</span> GEPA — Prompt Evolution Automatica</div>
+        <div class="tech-origin">OpenAI Self-Evolving Cookbook · Novembre 2025</div>
+      </div>
+      <span style="font-size:.68px;padding:3px 9px;border-radius:6px;background:rgba(251,146,60,.12);color:var(--orange);font-weight:700;font-family:'JetBrains Mono',monospace;font-size:.68rem;">FASE 3</span>
+    </div>
+    <div class="tech-desc">Ogni 30 giorni, il sistema analizza i 20 trade peggiori di ogni agente, legge i loro reasoning trace completi, e genera automaticamente 5 varianti del system prompt. Le varianti vengono testate su dati storici e la migliore sostituisce il prompt corrente. Il processo è ispirato agli algoritmi genetici: selezione, mutazione, test, sopravvivenza del migliore.</div>
+  </div>
+
+  <div class="tech-item" style="border-left:3px solid var(--indigo)">
+    <div class="tech-head">
+      <div>
+        <div class="tech-name"><span>⚔️</span> Internal Self-Debate — Bull vs Bear</div>
+        <div class="tech-origin">DeepSeek-R1 · QwQ-32B · Gennaio 2026</div>
+      </div>
+      <span style="font-size:.68rem;padding:3px 9px;border-radius:6px;background:rgba(165,180,252,.12);color:var(--indigo);font-weight:700;font-family:'JetBrains Mono',monospace;">FASE 1</span>
+    </div>
+    <div class="tech-desc">I modelli di reasoning (o3, o3-mini, DeepSeek-R1) simulano spontaneamente dibattiti interni nella loro chain-of-thought. Guidando questo processo, ogni agente è istruito a costruire esplicitamente sia una tesi bullish che una tesi bearish prima di concludere. Il sistema registra quale parte del dibattito viene sistematicamente ignorata quando l'agente sbaglia — diventando un segnale di bias.</div>
+  </div>
+</div>
+
+<!-- ══════════════════ 09 — INTERFACE ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">09</span> Interfaccia Web<span class="sl-line"></span></div>
+  <h2 class="section-title">Dashboard Real-Time</h2>
+  <p class="section-desc">Il sistema è accessibile tramite un'interfaccia web che permette di selezionare il ticker, scegliere gli agenti o un preset, e seguire in tempo reale il ragionamento di ogni agente fino alla decisione finale.</p>
+
+  <div class="g3">
+    <div class="card" style="border-top:2px solid var(--blue)">
+      <div class="card-title"><span>🎛️</span> Pannello di Controllo</div>
+      <div class="card-desc">Input ticker, selezione provider LLM e modello, checkbox per ogni agente con selezione individuale o preset. Pulsante di avvio analisi con feedback immediato.</div>
+    </div>
+    <div class="card" style="border-top:2px solid var(--green)">
+      <div class="card-title"><span>📡</span> Live Agent Feed</div>
+      <div class="card-desc">Feed in tempo reale degli agenti mentre ragionano. Ogni agente appare nel feed con il proprio stato, e il reasoning completo è espandibile/collassabile al click.</div>
+    </div>
+    <div class="card" style="border-top:2px solid var(--yellow)">
+      <div class="card-title"><span>🎯</span> Trading Decision</div>
+      <div class="card-desc">Overlay finale con la decisione: BUY/SELL/HOLD in grande, quantità di azioni, confidence aggregata, stop loss, target price, risk/reward ratio.</div>
+    </div>
+  </div>
+
+  <div style="margin-top:20px;">
+    <div style="font-size:.85rem;font-weight:700;color:var(--text);margin-bottom:12px;">Preset Operativi Selezionabili</div>
+    <div class="g3">
+      <div style="background:var(--s2);border-radius:var(--r);padding:14px 16px;border:1px solid var(--border);">
+        <div style="font-size:.88rem;font-weight:700;margin-bottom:4px;">🏛️ Long-Term Classic</div>
+        <div style="font-size:.75rem;color:var(--muted);">Value + Growth + Quant · Horizon 6–18 mesi</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:14px 16px;border:1px solid var(--border);">
+        <div style="font-size:.88rem;font-weight:700;margin-bottom:4px;">📊 Swing Week</div>
+        <div style="font-size:.75rem;color:var(--muted);">Swing Tecnico + Momentum · Trade 2–7 giorni</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:14px 16px;border:1px solid var(--border);">
+        <div style="font-size:.88rem;font-weight:700;margin-bottom:4px;">⚡ Intraday Pro</div>
+        <div style="font-size:.75rem;color:var(--muted);">Intraday + Momentum + Flow · Prime 2 ore</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:14px 16px;border:1px solid var(--border);">
+        <div style="font-size:.88rem;font-weight:700;margin-bottom:4px;">🌍 Macro Global</div>
+        <div style="font-size:.75rem;color:var(--muted);">Macro + Smart Money + Quant · ETF e indici</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:14px 16px;border:1px solid var(--border);">
+        <div style="font-size:.88rem;font-weight:700;margin-bottom:4px;">🔬 Full Consensus</div>
+        <div style="font-size:.75rem;color:var(--muted);">Tutti gli agenti attivi · Alta conviction</div>
+      </div>
+      <div style="background:var(--s2);border-radius:var(--r);padding:14px 16px;border:1px solid var(--border);">
+        <div style="font-size:.88rem;font-weight:700;margin-bottom:4px;">🎯 Custom</div>
+        <div style="font-size:.75rem;color:var(--muted);">Selezione manuale agente per agente</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 10 — TECH STACK ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">10</span> Stack Tecnologico<span class="sl-line"></span></div>
+  <h2 class="section-title">Interamente Open-Source e Cloud-Native</h2>
+
+  <div class="g4">
+    <div class="card">
+      <div class="card-title"><span>🐍</span> Backend Core</div>
+      <div class="card-desc" style="font-family:'JetBrains Mono',monospace;font-size:.76rem;line-height:1.8;color:var(--text2);">Python 3.11+<br>FastAPI · Uvicorn<br>LangGraph (agent workflow)<br>LangChain · LlamaIndex<br>APScheduler (cron jobs)<br>SQLAlchemy + SQLite</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🧠</span> AI / LLM</div>
+      <div class="card-desc" style="font-family:'JetBrains Mono',monospace;font-size:.76rem;line-height:1.8;color:var(--text2);">OpenAI API (GPT-4o, o3)<br>Anthropic API (Claude)<br>Ollama (locale)<br>Groq (low-latency)<br>ChromaDB (vector store)<br>tiktoken</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>☁️</span> Infrastruttura</div>
+      <div class="card-desc" style="font-family:'JetBrains Mono',monospace;font-size:.76rem;line-height:1.8;color:var(--text2);">Oracle Cloud Always Free<br>Google Cloud Platform<br>Docker (containerizzazione)<br>GitHub (versioning)<br>SSH remote management<br>Nginx reverse proxy</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🌐</span> Frontend</div>
+      <div class="card-desc" style="font-family:'JetBrains Mono',monospace;font-size:.76rem;line-height:1.8;color:var(--text2);">HTML5 · CSS3 · Vanilla JS<br>Server-Sent Events (SSE)<br>Google Fonts (Outfit)<br>JetBrains Mono<br>Responsive design<br>Dark theme UI</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ 11 — ROADMAP ══════════════════ -->
+<div class="section">
+  <div class="sl"><span class="sl-num">11</span> Roadmap<span class="sl-line"></span></div>
+  <h2 class="section-title">Da Oggi a Sistema Istituzionale</h2>
+
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="rm-item" style="padding:28px 32px;">
+      <div>
+        <div class="rm-phase" style="color:var(--green)">Fase 1</div>
+        

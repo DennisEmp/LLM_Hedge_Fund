@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Hedge Fund — Architettura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0e1525;
+  --bg2:      #111827;
+  --surface:  #1a2235;
+  --surface2: #1f2a40;
+  --surface3: #263045;
+  --border:   rgba(255,255,255,0.09);
+  --border2:  rgba(255,255,255,0.15);
+  --text:     #e8ecf4;
+  --text2:    #c2c8d8;
+  --muted:    #8a93ab;
+  --faint:    #3d4a62;
+
+  --value:    #4ade80;
+  --growth:   #60a5fa;
+  --macro:    #fbbf24;
+  --quant:    #c084fc;
+  --swing:    #2dd4bf;
+  --momentum: #fb923c;
+  --intraday: #f87171;
+  --support:  #94a3b8;
+  --risk:     #fde047;
+  --portfolio:#a5b4fc;
+  --automl:   #22d3ee;
+  --data:     #e879f9;
+
+  --r:  14px;
+  --r2: 20px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* GRID BACKGROUND */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(rgba(99,102,241,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99,102,241,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events:none; z-index:0;
+}
+
+.page {
+  position:relative; z-index:1;
+  max-width:1480px;
+  margin:0 auto;
+  padding: 52px 40px 100px;
+}
+
+/* ── HEADER ── */
+.header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom: 56px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--border);
+}
+.header-left { display:flex; align-items:center; gap:20px; }
+.logo-box {
+  width:56px; height:56px;
+  background: linear-gradient(135deg, #3730a3, #6366f1);
+  border-radius: 16px;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow: 0 0 32px rgba(99,102,241,0.4);
+  flex-shrink:0;
+}
+.logo-box svg { width:32px; height:32px; }
+.header-title { font-size:1.9rem; font-weight:800; letter-spacing:-0.03em; color:var(--text); }
+.header-sub {
+  font-family:'JetBrains Mono',monospace;
+  font-size:0.8rem; color:var(--muted);
+  margin-top:4px; letter-spacing:0.06em;
+}
+.header-stats {
+  display:flex; gap:28px;
+}
+.hstat {
+  text-align:right;
+}
+.hstat-val { font-size:1.6rem; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.hstat-lab { font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-top:2px; }
+
+/* ── SECTION LABEL ── */
+.sl {
+  display:flex; align-items:center; gap:12px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:0.72rem; font-weight:600;
+  letter-spacing:0.14em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:20px;
+}
+.sl-num {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:26px; height:26px; border-radius:8px;
+  background:var(--surface3); color:var(--text2);
+  font-size:0.7rem; font-weight:700; flex-shrink:0;
+}
+.sl-line { flex:1; height:1px; background:var(--border); }
+
+/* ── CONNECTOR ── */
+.conn {
+  display:flex; align-items:center; justify-content:center;
+  padding:14px 0;
+}
+.conn-inner {
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+}
+.conn-line { width:1px; height:32px; background:linear-gradient(180deg,var(--faint),var(--border)); }
+.conn-arrow {
+  width:0; height:0;
+  border-left:6px solid transparent;
+  border-right:6px solid transparent;
+  border-top:8px solid var(--faint);
+}
+.conn-label {
+  font-family:'JetBrains Mono',monospace;
+  font-size:0.62rem; color:var(--muted);
+  letter-spacing:0.1em; text-transform:uppercase;
+  margin-top:6px;
+}
+
+/* ── DATA SOURCES ── */
+.data-grid {
+  display:grid; grid-template-columns:repeat(6,1fr); gap:14px;
+}
+.dc {
+  background: var(--surface);
+  border:1px solid rgba(232,121,249,0.18);
+  border-top:2px solid var(--data);
+  border-radius:var(--r);
+  padding:18px 16px 16px;
+  text-align:center;
+  transition:all 200ms ease;
+  cursor:default;
+}
+.dc:hover {
+  border-color:rgba(232,121,249,0.5);
+  background:var(--surface2);
+  transform:translateY(-3px);
+  box-shadow:0 16px 40px rgba(0,0,0,0.3), 0 0 20px rgba(232,121,249,0.1);
+}
+.dc-icon { font-size:1.9rem; margin-bottom:10px; }
+.dc-name { font-size:0.88rem; font-weight:700; color:var(--data); margin-bottom:4px; }
+.dc-type { font-size:0.7rem; color:var(--muted); line-height:1.4; }
+
+/* ── SIGNALS ── */
+.sig-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.sig-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r2);
+  padding:22px 24px;
+  transition:all 200ms ease;
+}
+.sig-card:hover { background:var(--surface2); border-color:var(--border2); transform:translateY(-2px); }
+.sig-title {
+  font-size:1rem; font-weight:700;
+  display:flex; align-items:center; gap:10px;
+  margin-bottom:14px; padding-bottom:12px;
+  border-bottom:1px solid var(--border);
+}
+.sig-list { list-style:none; }
+.sig-list li {
+  font-size:0.82rem; color:var(--text2);
+  padding:6px 0;
+  border-bottom:1px solid rgba(255,255,255,0.04);
+  display:flex; align-items:center; gap:8px;
+}
+.sig-list li::before { content:'›'; color:var(--faint); font-size:1.1rem; flex-shrink:0; }
+
+/* ── CONF LEVELS ── */
+.conf-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; }
+.conf-card {
+  border-radius:var(--r);
+  padding:18px 16px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  transition:all 200ms ease;
+}
+.conf-card:hover { background:var(--surface2); transform:translateY(-2px); }
+.conf-step {
+  font-family:'JetBrains Mono',monospace;
+  font-size:0.65rem; color:var(--muted);
+  letter-spacing:0.1em; text-transform:uppercase;
+  margin-bottom:8px;
+}
+.conf-name {
+  font-size:0.95rem; font-weight:700; margin-bottom:12px;
+}
+.conf-items { list-style:none; }
+.conf-items li {
+  font-size:0.76rem; color:var(--text2);
+  padding:4px 0; display:flex; align-items:center; gap:6px;
+  border-bottom:1px solid rgba(255,255,255,0.03);
+}
+.conf-items li::before { content:'·'; font-size:1.4rem; line-height:0; flex-shrink:0; }
+
+/* ── AGENTS ── */
+.agents-wrap {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r2);
+  padding:28px 28px 24px;
+}
+.agents-top {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:22px;
+}
+.agents-top h3 { font-size:1.1rem; font-weight:700; color:var(--text); }
+.legend {
+  display:flex; gap:14px; align-items:center;
+}
+.leg { display:flex; align-items:center; gap:6px; font-size:0.75rem; color:var(--muted); }
+.leg-dot { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+.leg-new {
+  background:rgba(34,211,238,0.1); border:1px solid rgba(34,211,238,0.3);
+  border-radius:6px; padding:3px 8px;
+  font-size:0.7rem; font-weight:700; color:var(--automl);
+  font-family:'JetBrains Mono',monospace;
+}
+
+.ag-grid {
+  display:grid; grid-template-columns:repeat(7,1fr); gap:12px; margin-bottom:20px;
+}
+.ag {
+  border-radius:var(--r);
+  padding:16px 14px;
+  border:1px solid var(--border);
+  transition:all 200ms ease; cursor:default;
+}
+.ag:hover { transform:translateY(-4px); box-shadow:0 20px 48px rgba(0,0,0,0.35); }
+.ag-head {
+  display:flex; align-items:center; gap:8px;
+  margin-bottom:12px; padding-bottom:10px;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+.ag-ico { font-size:1.2rem; }
+.ag-nm { font-size:0.78rem; font-weight:700; line-height:1.25; }
+.ag-list { list-style:none; }
+.ag-list li {
+  font-size:0.72rem; color:var(--muted);
+  padding:3px 0;
+  display:flex; align-items:center; gap:5px;
+}
+.ag-list li::before {
+  content:''; width:5px; height:5px; border-radius:50%; flex-shrink:0;
+}
+.nb {
+  display:inline-block;
+  font-size:0.52rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;
+  padding:1px 5px; border-radius:4px; margin-left:3px; vertical-align:middle;
+}
+
+/* group colors */
+.g-v  { background:rgba(74,222,128,0.07);  border-color:rgba(74,222,128,0.22); }
+.g-v .ag-nm { color:var(--value); }
+.g-v .ag-list li::before { background:var(--value); }
+.g-v .nb { background:rgba(74,222,128,0.15); color:var(--value); }
+
+.g-gr { background:rgba(96,165,250,0.07);  border-color:rgba(96,165,250,0.22); }
+.g-gr .ag-nm { color:var(--growth); }
+.g-gr .ag-list li::before { background:var(--growth); }
+.g-gr .nb { background:rgba(96,165,250,0.15); color:var(--growth); }
+
+.g-m  { background:rgba(251,191,36,0.07);  border-color:rgba(251,191,36,0.22); }
+.g-m .ag-nm  { color:var(--macro); }
+.g-m .ag-list li::before  { background:var(--macro); }
+.g-m .nb  { background:rgba(251,191,36,0.15); color:var(--macro); }
+
+.g-q  { background:rgba(192,132,252,0.07); border-color:rgba(192,132,252,0.22); }
+.g-q .ag-nm  { color:var(--quant); }
+.g-q .ag-list li::before  { background:var(--quant); }
+.g-q .nb  { background:rgba(192,132,252,0.15); color:var(--quant); }
+
+.g-s  { background:rgba(45,212,191,0.07);  border-color:rgba(45,212,191,0.22); }
+.g-s .ag-nm  { color:var(--swing); }
+.g-s .ag-list li::before  { background:var(--swing); }
+.g-s .nb  { background:rgba(45,212,191,0.15); color:var(--swing); }
+
+.g-mo { background:rgba(251,146,60,0.07);  border-color:rgba(251,146,60,0.22); }
+.g-mo .ag-nm { color:var(--momentum); }
+.g-mo .ag-list li::before { background:var(--momentum); }
+.g-mo .nb { background:rgba(251,146,60,0.15); color:var(--momentum); }
+
+.g-i  { background:rgba(248,113,113,0.07); border-color:rgba(248,113,113,0.22); }
+.g-i .ag-nm  { color:var(--intraday); }
+.g-i .ag-list li::before  { background:var(--intraday); }
+.g-i .nb  { background:rgba(248,113,113,0.15); color:var(--intraday); }
+
+/* support row */
+.sup-grid {
+  display:grid; grid-template-columns:repeat(6,1fr); gap:10px;
+  padding-top:18px; border-top:1px solid var(--border);
+}
+.sup {
+  background:rgba(148,163,184,0.06); border:1px solid rgba(148,163,184,0.15);
+  border-radius:10px; padding:12px 14px; text-align:center;
+  transition:all 150ms ease;
+}
+.sup:hover { background:rgba(148,163,184,0.1); border-color:rgba(148,163,184,0.3); }
+.sup-nm { font-size:0.8rem; font-weight:700; color:var(--support); }
+.sup-d  { font-size:0.68rem; color:var(--muted); margin-top:3px; }
+
+/* ── DECISION ── */
+.dec-row {
+  display:grid; grid-template-columns:1fr 80px 1fr; gap:16px; align-items:center;
+}
+.dec-card {
+  border-radius:var(--r2); padding:24px 26px; border:1px solid;
+  transition:all 200ms ease;
+}
+.dec-card:hover { transform:translateY(-2px); box-shadow:0 16px 48px rgba(0,0,0,0.3); }
+.dc-risk    { background:rgba(253,224,71,0.06); border-color:rgba(253,224,71,0.25); }
+.dc-port    { background:rgba(165,180,252,0.06); border-color:rgba(165,180,252,0.25); }
+.dec-title {
+  font-size:1.05rem; font-weight:700;
+  display:flex; align-items:center; gap:10px;
+  margin-bottom:14px; padding-bottom:12px;
+  border-bottom:1px solid rgba(255,255,255,0.07);
+}
+.dec-title .ico { font-size:1.4rem; }
+.dc-risk .dec-title  { color:var(--risk); }
+.dc-port .dec-title  { color:var(--portfolio); }
+.dec-rules { list-style:none; }
+.dec-rules li {
+  font-size:0.8rem; color:var(--text2);
+  padding:5px 0; display:flex; align-items:flex-start; gap:8px;
+  border-bottom:1px solid rgba(255,255,255,0.04);
+}
+.dec-rules li::before { content:'→'; color:var(--faint); flex-shrink:0; margin-top:1px; }
+
+.dec-mid {
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+  color:var(--muted);
+}
+.dec-mid .arr { font-size:2rem; line-height:1; }
+.dec-mid .lbl {
+  font-family:'JetBrains Mono',monospace;
+  font-size:0.62rem; text-align:center; line-height:1.5; letter-spacing:0.06em;
+}
+
+/* ── OUTPUT ── */
+.out-card {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%);
+  border:1px solid var(--border2);
+  border-radius:var(--r2);
+  padding:28px 32px;
+}
+.out-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+.out-top h3 { font-size:1.05rem; font-weight:700; color:var(--text); }
+.out-badge {
+  display:inline-flex; align-items:center; gap:8px;
+  background:rgba(74,222,128,0.1); border:1px solid rgba(74,222,128,0.3);
+  border-radius:100px; padding:6px 14px;
+  font-size:0.8rem; font-weight:700; color:var(--value);
+  font-family:'JetBrains Mono',monospace;
+}
+.out-badge::before {
+  content:'';width:8px;height:8px;border-radius:50%;background:var(--value);
+  box-shadow:0 0 8px var(--value);
+}
+.out-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.out-item {
+  border-radius:var(--r); padding:20px 18px;
+  border:1px solid var(--border); text-align:center;
+  transition:all 180ms ease;
+}
+.out-item:hover { transform:translateY(-2px); }
+.out-lbl { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:8px; font-family:'JetBrains Mono',monospace; }
+.out-val { font-size:2rem; font-weight:800; font-family:'JetBrains Mono',monospace; line-height:1; margin-bottom:6px; }
+.out-sub { font-size:0.72rem; color:var(--muted); }
+.oi-buy  { background:rgba(74,222,128,0.07);  border-color:rgba(74,222,128,0.2); }
+.oi-buy .out-val   { color:var(--value); }
+.oi-qty  { background:rgba(96,165,250,0.07);  border-color:rgba(96,165,250,0.2); }
+.oi-qty .out-val   { color:var(--growth); }
+.oi-conf { background:rgba(192,132,252,0.07); border-color:rgba(192,132,252,0.2); }
+.oi-conf .out-val  { color:var(--quant); }
+.oi-stop { background:rgba(251,146,60,0.07);  border-color:rgba(251,146,60,0.2); }
+.oi-stop .out-val  { color:var(--momentum); }
+
+/* ── AUTO-ML ── */
+.aml {
+  background: linear-gradient(135deg, rgba(17,28,50,1) 0%, rgba(14,25,46,1) 100%);
+  border:1px solid rgba(34,211,238,0.25);
+  border-radius:var(--r2);
+  padding:32px;
+  position:relative; overflow:hidden;
+}
+.aml::before {
+  content:'';position:absolute;
+  top:-80px; right:-80px;
+  width:320px; height:320px;
+  background:radial-gradient(circle, rgba(34,211,238,0.08) 0%, transparent 70%);
+  pointer-events:none;
+}
+.aml-head {
+  display:flex; align-items:flex-start; justify-content:space-between;
+  margin-bottom:8px;
+}
+.aml-title {
+  font-size:1.25rem; font-weight:800;
+  color:var(--automl); display:flex; align-items:center; gap:12px;
+}
+.pulse-dot {
+  width:12px; height:12px; border-radius:50%; background:var(--automl);
+  box-shadow:0 0 0 0 rgba(34,211,238,0.7);
+  animation:pulse 2s infinite;
+}
+@keyframes pulse {
+  0%  { box-shadow:0 0 0 0 rgba(34,211,238,0.7); }
+  70% { box-shadow:0 0 0 10px rgba(34,211,238,0); }
+  100%{ box-shadow:0 0 0 0 rgba(34,211,238,0); }
+}
+.aml-feasible {
+  display:inline-flex; align-items:center; gap:8px;
+  background:rgba(74,222,128,0.1); border:1px solid rgba(74,222,128,0.3);
+  border-radius:100px; padding:6px 14px;
+  font-size:0.75rem; font-weight:700; color:var(--value);
+  font-family:'JetBrains Mono',monospace;
+}
+.aml-sub { font-size:0.88rem; color:var(--text2); margin-bottom:32px; max-width:680px; line-height:1.6; }
+
+.aml-pipe {
+  display:grid; grid-template-columns:repeat(5,1fr);
+  gap:0; position:relative; align-items:start;
+  margin-bottom:32px;
+}
+.aml-pipe::before {
+  content:'';position:absolute;
+  top:32px; left:10%; right:10%; height:2px;
+  background:linear-gradient(90deg,transparent,rgba(34,211,238,0.3),transparent);
+}
+.ml-s {
+  display:flex; flex-direction:column; align-items:center;
+  text-align:center; padding:0 12px; position:relative; z-index:1;
+}
+.ml-circle {
+  width:56px; height:56px; border-radius:50%;
+  background:var(--surface2);
+  border:2px solid rgba(34,211,238,0.3);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.4rem; margin-bottom:14px;
+  transition:all 200ms ease;
+  box-shadow:0 0 20px rgba(34,211,238,0.08);
+}
+.ml-s:hover .ml-circle {
+  border-color:var(--automl);
+  box-shadow:0 0 28px rgba(34,211,238,0.25);
+  background:var(--surface3);
+}
+.ml-nm { font-size:0.85rem; font-weight:700; color:var(--automl); margin-bottom:6px; }
+.ml-d  { font-size:0.72rem; color:var(--muted); line-height:1.5; }
+
+.aml-cards {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:14px;
+}
+.aml-card {
+  background:var(--surface); border:1px solid rgba(34,211,238,0.12);
+  border-radius:var(--r); padding:18px 20px;
+  transition:all 180ms ease;
+}
+.aml-card:hover { background:var(--surface2); border-color:rgba(34,211,238,0.25); }
+.aml-card h4 {
+  font-size:0.88rem; font-weight:700;
+  color:var(--text); margin-bottom:12px;
+  display:flex; align-items:center; gap:8px;
+}
+.aml-card ul { list-style:none; }
+.aml-card ul li {
+  font-size:0.76rem; color:var(--text2);
+  padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.04);
+  display:flex; align-items:center; gap:8px;
+}
+.aml-card ul li::before { content:'▸'; font-size:0.65rem; color:var(--automl); opacity:0.6; flex-shrink:0; }
+code { font-family:'JetBrains Mono',monospace; font-size:0.78em; color:var(--automl); }
+
+/* ── PRESETS ── */
+.pr-wrap {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r2); padding:26px 28px;
+}
+.pr-grid {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:20px;
+}
+.pr {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:var(--r); padding:18px 20px;
+  transition:all 200ms ease; cursor:pointer;
+}
+.pr:hover { background:var(--surface3); border-color:var(--border2); transform:translateY(-2px); box-shadow:0 12px 32px rgba(0,0,0,0.25); }
+.pr-name { font-size:0.95rem; font-weight:700; margin-bottom:6px; color:var(--text); }
+.pr-desc { font-size:0.78rem; color:var(--muted); line-height:1.5; margin-bottom:12px; }
+.pr-tags { display:flex; flex-wrap:wrap; gap:6px; }
+.tag {
+  font-size:0.65rem; font-weight:700; padding:3px 8px;
+  border-radius:6px; font-family:'JetBrains Mono',monospace; letter-spacing:0.04em;
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2">
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+        <polyline points="16 7 22 7 22 13"/>
+      </svg>
+    </div>
+    <div>
+      <div class="header-title">AI Hedge Fund</div>
+      <div class="header-sub">MAPPA ARCHITETTURALE · v2.0 · Multi-Agent · Auto-ML</div>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="hstat">
+      <div class="hstat-val" style="color:var(--portfolio)">26</div>
+      <div class="hstat-lab">Agenti Totali</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" style="color:var(--automl)">15</div>
+      <div class="hstat-lab">Nuovi da Build</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" style="color:var(--value)">6</div>
+      <div class="hstat-lab">Layer</div>
+    </div>
+  </div>
+</div>
+
+<!-- L0 DATA SOURCES -->
+<div class="sl"><span class="sl-num">0</span> Sorgenti Dati<span class="sl-line"></span></div>
+<div class="data-grid" style="margin-bottom:8px">
+  <div class="dc"><div class="dc-icon">📈</div><div class="dc-name">Polygon.io</div><div class="dc-type">Intraday · WebSocket<br>Tick Data · Real-time</div></div>
+  <div class="dc"><div class="dc-icon">📰</div><div class="dc-name">Finnhub</div><div class="dc-type">News Real-time<br>Options · Analyst</div></div>
+  <div class="dc"><div class="dc-icon">🏦</div><div class="dc-name">FMP / EODHD</div><div class="dc-type">Fondamentali · DCF<br>Storico 30+ anni</div></div>
+  <div class="dc"><div class="dc-icon">🌊</div><div class="dc-name">Unusual Whales</div><div class="dc-type">Options Flow<br>Dark Pool · UOA</div></div>
+  <div class="dc"><div class="dc-icon">💼</div><div class="dc-name">SEC Edgar</div><div class="dc-type">Form 4 · 13F<br>Insider · Istituzionali</div></div>
+  <div class="dc"><div class="dc-icon">🐦</div><div class="dc-name">Social APIs</div><div class="dc-type">Reddit · StockTwits<br>Google Trends · X</div></div>
+</div>
+
+<div class="conn"><div class="conn-inner"><div class="conn-line"></div><div class="conn-arrow"></div></div></div>
+
+<!-- L1 SIGNALS -->
+<div class="sl"><span class="sl-num">1</span> Pre-Processing Segnali<span class="sl-line"></span></div>
+<div class="sig-grid" style="margin-bottom:8px">
+  <div class="sig-card">
+    <div class="sig-title"><span>🌍</span> Macro Bias</div>
+    <ul class="sig-list">
+      <li>Sector rotation (ciclici → difensivi)</li>
+      <li>Regime mercato via VIX</li>
+      <li>Foreign market leading signals</li>
+      <li>Smart money 13F positioning</li>
+    </ul>
+  </div>
+  <div class="sig-card">
+    <div class="sig-title"><span>⚡</span> Catalyst Detection</div>
+    <ul class="sig-list">
+      <li>Earnings surprise 10%+ (PEAD)</li>
+      <li>Options flow anomalo (vol &gt;3x media)</li>
+      <li>News catalyst ultimi 60–120 min</li>
+      <li>Gap pre-market 10%+ su float basso</li>
+    </ul>
+  </div>
+  <div class="sig-card">
+    <div class="sig-title"><span>🏛️</span> Smart Money Signals</div>
+    <ul class="sig-list">
+      <li>Dark pool prints significativi</li>
+      <li>Insider Form 4 acquisti recenti</li>
+      <li>Social sentiment expert users</li>
+      <li>Block trades urgency (above ask)</li>
+    </ul>
+  </div>
+</div>
+
+<div class="conn"><div class="conn-inner"><div class="conn-line"></div><div class="conn-arrow"></div></div></div>
+
+<!-- L2 CONF LEVELS -->
+<div class="sl"><span class="sl-num">2</span> Framework a 5 Livelli di Conferma<span class="sl-line"></span></div>
+<div class="conf-grid" style="margin-bottom:8px">
+  <div class="conf-card" style="border-color:rgba(232,121,249,0.22)">
+    <div class="conf-step">Livello 01</div>
+    <div class="conf-name" style="color:var(--data)">🌍 Macro Bias</div>
+    <ul class="conf-items">
+      <li style="color:var(--text2)">Sector rotation</li>
+      <li style="color:var(--text2)">VIX regime</li>
+      <li style="color:var(--text2)">13F positioning</li>
+    </ul>
+  </div>
+  <div class="conf-card" style="border-color:rgba(253,224,71,0.22)">
+    <div class="conf-step">Livello 02</div>
+    <div class="conf-name" style="color:var(--risk)">⚡ Catalyst</div>
+    <ul class="conf-items">
+      <li style="color:var(--text2)">Earnings surprise</li>
+      <li style="color:var(--text2)">Options flow UOA</li>
+      <li style="color:var(--text2)">Dark pool prints</li>
+    </ul>
+  </div>
+  <div class="conf-card" style="border-color:rgba(45,212,191,0.22)">
+    <div class="conf-step">Livello 03</div>
+    <div class="conf-name" style="color:var(--swing)">📊 Tecnica MTF</div>
+    <ul class="conf-items">
+      <li style="color:var(--text2)">Daily trend bias</li>
+      <li style="color:var(--text2)">4H setup zone</li>
+      <li style="color:var(--text2)">15min entry trigger</li>
+    </ul>
+  </div>
+  <div class="conf-card" style="border-color:rgba(192,132,252,0.22)">
+    <div class="conf-step">Livello 04</div>
+    <div class="conf-name" style="color:var(--quant)">📐 Quant Check</div>
+    <ul class="conf-items">
+      <li style="color:var(--text2)">RSI · MACD · BB</li>
+      <li style="color:var(--text2)">Volume &gt; media</li>
+      <li style="color:var(--text2)">VWAP deviation</li>
+    </ul>
+  </div>
+  <div class="conf-card" style="border-color:rgba(253,224,71,0.22)">
+    <div class="conf-step">Livello 05</div>
+    <div class="conf-name" style="color:var(--risk)">🔒 Risk Check</div>
+    <ul class="conf-items">
+      <li style="color:var(--text2)">R:R &gt; 2:1</li>
+      <li style="color:var(--text2)">ATR stop loss</li>
+      <li style="color:var(--text2)">Kelly sizing</li>
+    </ul>
+  </div>
+</div>
+
+<div class="conn"><div class="conn-inner"><div class="conn-line"></div><div class="conn-arrow"></div></div></div>
+
+<!-- L3 AGENTS -->
+<div class="sl"><span class="sl-num">3</span> Agenti di Analisi<span class="sl-line"></span></div>
+<div class="agents-wrap" style="margin-bottom:8px">
+  <div class="agents-top">
+    <h3>Gruppi Agenti Selezionabili</h3>
+    <div class="legend">
+      <div class="leg"><div class="leg-dot"></div> Presente</div>
+      <div class="leg-new">NEW · Da costruire</div>
+    </div>
+  </div>
+
+  <div class="ag-grid">
+    <div class="ag g-v">
+      <div class="ag-head"><span class="ag-ico">🏛️</span><span class="ag-nm">VALUE<br>INVESTING</span></div>
+      <ul class="ag-list">
+        <li>W. Buffett</li>
+        <li>C. Munger</li>
+        <li>B. Graham</li>
+        <li>M. Pabrai</li>
+        <li>M. Burry</li>
+      </ul>
+    </div>
+    <div class="ag g-gr">
+      <div class="ag-head"><span class="ag-ico">🚀</span><span class="ag-nm">GROWTH<br>INVESTING</span></div>
+      <ul class="ag-list">
+        <li>P. Lynch</li>
+        <li>C. Wood</li>
+        <li>P. Fisher</li>
+        <li>R. Jhunjhunwala</li>
+        <li>K. Qullamaggie <span class="nb" style="background:rgba(96,165,250,0.15);color:var(--growth)">new</span></li>
+      </ul>
+    </div>
+    <div class="ag g-m">
+      <div class="ag-head"><span class="ag-ico">🌍</span><span class="ag-nm">MACRO &amp;<br>ACTIVIST</span></div>
+      <ul class="ag-list">
+        <li>S. Druckenmiller</li>
+        <li>B. Ackman</li>
+        <li>N. Taleb</li>
+        <li>G. Soros <span class="nb" style="background:rgba(251,191,36,0.15);color:var(--macro)">new</span></li>
+        <li>P. Tudor Jones <span class="nb" style="background:rgba(251,191,36,0.15);color:var(--macro)">new</span></li>
+      </ul>
+    </div>
+    <div class="ag g-q">
+      <div class="ag-head"><span class="ag-ico">📐</span><span class="ag-nm">QUANT &amp;<br>SISTEMATICO</span></div>
+      <ul class="ag-list">
+        <li>A. Damodaran</li>
+        <li>R. Dennis <span class="nb" style="background:rgba(192,132,252,0.15);color:var(--quant)">new</span></li>
+        <li>E. Seykota <span class="nb" style="background:rgba(192,132,252,0.15);color:var(--quant)">new</span></li>
+        <li>PEAD Agent <span class="nb" style="background:rgba(192,132,252,0.15);color:var(--quant)">new</span></li>
+        <li>ML Predictor <span class="nb" style="background:rgba(192,132,252,0.15);color:var(--quant)">new</span></li>
+      </ul>
+    </div>
+    <div class="ag g-s">
+      <div class="ag-head"><span class="ag-ico">📊</span><span class="ag-nm">SWING<br>TECNICO</span></div>
+      <ul class="ag-list">
+        <li>M. Minervini <span class="nb" style="background:rgba(45,212,191,0.15);color:var(--swing)">new</span></li>
+        <li>D. Zanger <span class="nb" style="background:rgba(45,212,191,0.15);color:var(--swing)">new</span></li>
+        <li>N. Darvas <span class="nb" style="background:rgba(45,212,191,0.15);color:var(--swing)">new</span></li>
+        <li>L. Raschke <span class="nb" style="background:rgba(45,212,191,0.15);color:var(--swing)">new</span></li>
+        <li>Technical Analyst</li>
+      </ul>
+    </div>
+    <div class="ag g-mo">
+      <div class="ag-head"><span class="ag-ico">⚡</span><span class="ag-nm">MOMENTUM<br>&amp; BREAKOUT</span></div>
+      <ul class="ag-list">
+        <li>J. Livermore <span class="nb" style="background:rgba(251,146,60,0.15);color:var(--momentum)">new</span></li>
+        <li>M. Schwartz <span class="nb" style="background:rgba(251,146,60,0.15);color:var(--momentum)">new</span></li>
+        <li>S. Cohen <span class="nb" style="background:rgba(251,146,60,0.15);color:var(--momentum)">new</span></li>
+        <li>Sentiment Analyst</li>
+        <li>News Sentiment</li>
+      </ul>
+    </div>
+    <div class="ag g-i">
+      <div class="ag-head"><span class="ag-ico">🎯</span><span class="ag-nm">INTRADAY<br>PURO</span></div>
+      <ul class="ag-list">
+        <li>R. Cameron <span class="nb" style="background:rgba(248,113,113,0.15);color:var(--intraday)">new</span></li>
+        <li>J. Rotter <span class="nb" style="background:rgba(248,113,113,0.15);color:var(--intraday)">new</span></li>
+        <li>Gap &amp; Go <span class="nb" style="background:rgba(248,113,113,0.15);color:var(--intraday)">new</span></li>
+        <li>Vol Profile <span class="nb" style="background:rgba(248,113,113,0.15);color:var(--intraday)">new</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sl" style="margin-bottom:14px;margin-top:4px"><span style="font-size:0.68rem;color:var(--muted)">Agenti di Supporto Dati — sempre attivi</span><span class="sl-line"></span></div>
+  <div class="sup-grid">
+    <div class="sup"><div class="sup-nm">Fundamentals</div><div class="sup-d">ROE · Margini · D/E</div></div>
+    <div class="sup"><div class="sup-nm">Technical</div><div class="sup-d">RSI · MACD · BB · ADX</div></div>
+    <div class="sup"><div class="sup-nm">Sentiment</div><div class="sup-d">Insider · Opzioni</div></div>
+    <div class="sup"><div class="sup-nm">News</div><div class="sup-d">Headlines · Score</div></div>
+    <div class="sup"><div class="sup-nm">Valuation</div><div class="sup-d">DCF · P/E · EV/EBITDA</div></div>
+    <div class="sup"><div class="sup-nm">Growth KPI</div><div class="sup-d">Revenue · EPS · PEG</div></div>
+  </div>
+</div>
+
+<div class="conn"><div class="conn-inner"><div class="conn-line"></div><div class="conn-arrow"></div></div></div>
+
+<!-- L4 DECISION -->
+<div class="sl"><span class="sl-num">4</span> Layer Decisionale<span class="sl-line"></span></div>
+<div class="dec-row" style="margin-bottom:8px">
+  <div class="dec-card dc-risk">
+    <div class="dec-title"><span class="ico">🔒</span> Risk Manager</div>
+    <ul class="dec-rules">
+      <li>Volatility-adjusted position sizing</li>
+      <li>ATR-based stop loss (1.5–2× ATR)</li>
+      <li>Kelly Criterion per sizing ottimale</li>
+      <li>Max 2% capitale a rischio per trade</li>
+      <li>Correlazione con posizioni esistenti</li>
+      <li>Max drawdown check continuo</li>
+    </ul>
+  </div>
+  <div class="dec-mid">
+    <div class="arr">⇒</div>
+    <div class="lbl">min 3/5<br>livelli<br>concordi</div>
+  </div>
+  <div class="dec-card dc-port">
+    <div class="dec-title"><span class="ico">🧠</span> Portfolio Manager</div>
+    <ul class="dec-rules">
+      <li>Aggrega voti pesati di tutti gli agenti</li>
+      <li>Applica pesi auto-ML basati sullo storico</li>
+      <li>Calcola confidence aggregata ponderata</li>
+      <li>Verifica confluenza minimo 3/5 livelli</li>
+      <li>Definisce azione: BUY / SELL / HOLD</li>
+      <li>Calcola quantity, target price e R:R</li>
+    </ul>
+  </div>
+</div>
+
+<div class="conn"><div class="conn-inner"><div class="conn-line"></div><div class="conn-arrow"></div></div></div>
+
+<!-- OUTPUT -->
+<div class="sl"><span class="sl-num">→</span> Trading Decision Output<span class="sl-line"></span></div>
+<div class="out-card" style="margin-bottom:8px">
+  <div class="out-top">
+    <h3>Risultato Analisi — Esempio AAPL</h3>
+    <div class="out-badge">DECISIONE LIVE</div>
+  </div>
+  <div class="out-grid">
+    <div class="out-item oi-buy">
+      <div class="out-lbl">Segnale</div>
+      <div class="out-val">BUY</div>
+      <div class="out-sub">5 agenti concordi</div>
+    </div>
+    <div class="out-item oi-qty">
+      <div class="out-lbl">Quantità</div>
+      <div class="out-val">74</div>
+      <div class="out-sub">azioni · ~$18.870</div>
+    </div>
+    <div class="out-item oi-conf">
+      <div class="out-lbl">Confidence</div>
+      <div class="out-val">78%</div>
+      <div class="out-sub">pesata per storico</div>
+    </div>
+    <div class="out-item oi-stop">
+      <div class="out-lbl">Stop Loss</div>
+      <div class="out-val">$249</div>
+      <div class="out-sub">ATR×1.8 · R:R 2.4</div>
+    </div>
+  </div>
+</div>
+
+<div class="conn"><div class="conn-inner"><div class="conn-line"></div><div class="conn-arrow"></div></div></div>
+
+<!-- L5 AUTO-ML -->
+<div class="sl"><span class="sl-num">5</span> Auto-ML Self-Improvement Loop<span class="sl-line"></span></div>
+<div class="aml">
+  <div class="aml-head">
+    <div class="aml-title">
+      <div class="pulse-dot"></div>
+      Sistema di Auto-Apprendimento
+    </div>
+    <div class="aml-feasible">✓ Fattibile al 100% · Python + SQLite</div>
+  </div>
+  <div class="aml-sub">
+    Ogni call viene salvata nel database, il risultato reale viene confrontato con l'aspettativa dopo N giorni,
+    e i pesi degli agenti vengono aggiornati automaticamente con Bayesian updating — il bot migliora nel tempo.
+  </div>
+
+  <div class="aml-pipe">
+    <div class="ml-s">
+      <div class="ml-circle">📝</div>
+      <div class="ml-nm">Decision Log</div>
+      <div class="ml-d">Salva ogni call su SQLite: ticker, data, agenti, segnali, confidence, decisione</div>
+    </div>
+    <div class="ml-s">
+      <div class="ml-circle">📡</div>
+      <div class="ml-nm">Outcome Fetch</div>
+      <div class="ml-d">Dopo N giorni configurabili fetcha il prezzo reale e calcola il P&L effettivo</div>
+    </div>
+    <div class="ml-s">
+      <div class="ml-circle">📊</div>
+      <div class="ml-nm">Performance Analyzer</div>
+      <div class="ml-d">Accuracy, calibration e Sharpe ratio per agente, gruppo e regime di mercato</div>
+    </div>
+    <div class="ml-s">
+      <div class="ml-circle">⚖️</div>
+      <div class="ml-nm">Weight Updater</div>
+      <div class="ml-d">Bayesian updating: agenti più accurati ottengono più peso nelle decisioni future</div>
+    </div>
+    <div class="ml-s">
+      <div class="ml-circle">🔄</div>
+      <div class="ml-nm">Feedback Loop</div>
+      <div class="ml-d">Pesi aggiornati iniettati nel Portfolio Manager per la prossima analisi</div>
+    </div>
+  </div>
+
+  <div class="aml-cards">
+    <div class="aml-card">
+      <h4>🗄️ Struttura Database</h4>
+      <ul>
+        <li>Tabella <code>calls</code> — ogni decisione presa</li>
+        <li>Tabella <code>agent_signals</code> — segnale per agente</li>
+        <li>Tabella <code>outcomes</code> — P&L reale dopo N giorni</li>
+        <li>Tabella <code>agent_weights</code> — pesi correnti aggiornati</li>
+        <li>Tabella <code>market_regime</code> — condizione mercato al momento</li>
+      </ul>
+    </div>
+    <div class="aml-card">
+      <h4>📐 Metriche di Performance</h4>
+      <ul>
+        <li>Win rate per agente (rolling 30/90 gg)</li>
+        <li>Calibration: confidence vs accuracy reale</li>
+        <li>Sharpe ratio delle call per agente</li>
+        <li>Accuracy per regime (bull / bear / range)</li>
+        <li>Accuracy per settore e timeframe operativo</li>
+        <li>Correlazione tra agenti per diversificazione</li>
+      </ul>
+    </div>
+    <div class="aml-card">
+      <h4>🧮 Algoritmo di Aggiornamento</h4>
+      <ul>
+        <li>Bayesian updating dei pesi iniziali uniformi</li>
+        <li>Half-Kelly per evitare over-concentration</li>
+        <li>Pesi separati per regime di mercato</li>
+        <li>Decadimento temporale (recency bias controllato)</li>
+        <li>Min/Max peso: nessun agente domina da solo</li>
+        <li>Reset soft se cambia regime di mercato</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div style="height:32px"></div>
+
+<!-- PRESETS -->
+<div class="sl"><span class="sl-num">⊞</span> Preset Selezionabili nel Sito<span class="sl-line"></span></div>
+<div class="pr-wrap">
+  <div class="pr-grid">
+    <div class="pr">
+      <div class="pr-name">🏛️ Long-Term Classic</div>
+      <div class="pr-desc">Value + Growth + Quant. Investimenti da 6 a 18 mesi basati sui fondamentali aziendali.</div>
+      <div class="pr-tags">
+        <span class="tag" style="background:rgba(74,222,128,0.1);color:var(--value)">Value</span>
+        <span class="tag" style="background:rgba(96,165,250,0.1);color:var(--growth)">Growth</span>
+        <span class="tag" style="background:rgba(192,132,252,0.1);color:var(--quant)">Quant</span>
+      </div>
+    </div>
+    <div class="pr">
+      <div class="pr-name">🌍 Macro Global</div>
+      <div class="pr-desc">Macro + Smart Money + Quant. Per posizioni su indici, ETF, forex e grandi rotazioni.</div>
+      <div class="pr-tags">
+        <span class="tag" style="background:rgba(251,191,36,0.1);color:var(--macro)">Macro</span>
+        <span class="tag" style="background:rgba(192,132,252,0.1);color:var(--quant)">Quant</span>
+        <span class="tag" style="background:rgba(232,121,249,0.1);color:var(--data)">Smart$</span>
+      </div>
+    </div>
+    <div class="pr">
+      <div class="pr-name">📊 Swing Week</div>
+      <div class="pr-desc">Swing Tecnico + Momentum. Trade da 2 a 7 giorni su breakout tecnico e catalyst.</div>
+      <div class="pr-tags">
+        <span class="tag" style="background:rgba(45,212,191,0.1);color:var(--swing)">Swing</span>
+        <span class="tag" style="background:rgba(251,146,60,0.1);color:var(--momentum)">Momentum</span>
+      </div>
+    </div>
+    <div class="pr">
+      <div class="pr-name">⚡ Intraday Pro</div>
+      <div class="pr-desc">Intraday + Momentum + Flow. Prime 2 ore di mercato su gap, catalyst e order flow.</div>
+      <div class="pr-tags">
+        <span class="tag" style="background:rgba(248,113,113,0.1);color:var(--intraday)">Intraday</span>
+        <span class="tag" style="background:rgba(251,146,60,0.1);color:var(--momentum)">Momentum</span>
+        <span class="tag" style="background:rgba(232,121,249,0.1);color:var(--data)">Flow</span>
+      </div>
+    </div>
+    <div class="pr">
+      <div class="pr-name">🔬 Full Consensus</div>
+      <div class="pr-desc">Tutti i gruppi attivi. Analisi multi-prospettiva completa per decisioni ad alta conviction.</div>
+      <div class="pr-tags">
+        <span class="tag" style="background:rgba(74,222,128,0.1);color:var(--value)">ALL</span>
+        <span class="tag" style="background:rgba(96,165,250,0.1);color:var(--growth)">AGENTS</span>
+        <span class="tag" style="background:rgba(34,211,238,0.1);color:var(--automl)">+ ML</span>
+      </div>
+    </div>
+    <div class="pr">
+      <div class="pr-name">🎯 Custom</div>
+      <div class="pr-desc">Selezione manuale agente per agente. Controllo totale per utenti avanzati.</div>
+      <div class="pr-tags">
+        <span class="tag" style="background:rgba(148,163,184,0.1);color:var(--support)">Manual</span>
+        <span class="tag" style="background:rgba(148,163,184,0.1);color:var(--support)">Select</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
