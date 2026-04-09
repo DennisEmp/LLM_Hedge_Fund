@@ -71,8 +71,8 @@ The system integrates **20 specialized analyst agents** — each embodying a uni
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          SISTEMA MULTI-AGENTE                               │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  💎 VALUE INVESTORS (9)            📡 MACRO / CONTRARIAN (4)               │
+│                                                                            │
+│  💎 VALUE INVESTORS (9)            📡 MACRO / CONTRARIAN (4)              │
 │  ┌───────────────────────────┐    ┌────────────────────────────┐           │
 │  │ • Warren Buffett          │    │ • Nassim Taleb             │           │
 │  │ • Ben Graham              │    │ • Michael Burry            │           │
@@ -89,9 +89,9 @@ The system integrates **20 specialized analyst agents** — each embodying a uni
 │  ┌───────────────────────────┐    │ • News Sentiment Agent     │           │
 │  │ • Growth Agent            │    └────────────────────────────┘           │
 │  │ • Edgar Analyst (SEC)     │                                             │
-│  │ • Adversarial Agent ⚔️   │  ← sfida il consenso (order=99)            │
+│  │ • Adversarial Agent ⚔️   │  ← sfida il consenso (order=99)             │
 │  └───────────────────────────┘                                             │
-│                                                                             │
+│                                                                            │
 │           ↓ tutti i segnali confluiscono in ↓                              │
 │      ┌──────────────────┐     ┌──────────────────────┐                     │
 │      │  Risk Manager    │ ──► │  Portfolio Manager   │                     │
@@ -532,14 +532,6 @@ LLM_Hedge_Fund/
 > - LLM models may produce incorrect or misleading outputs
 >
 > *By using this software, you agree to use it solely for learning and research purposes.*
-
----
-
-## 📄 Licenza / License
-
-Questo progetto è distribuito sotto licenza **MIT**. Vedi il file [LICENSE](LICENSE) per i dettagli.
-
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
 
 ---
 
