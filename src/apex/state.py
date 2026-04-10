@@ -48,21 +48,60 @@ class ApexState(TypedDict):
     # ── Layer 1 — Analyst Swarm ───────────────────────────────────────────────
     # Each agent key maps to a structured report dict.
     # {
-    #   "macro":           { signal, confidence, reasoning, data }
-    #   "catalyst":        { signal, confidence, reasoning, data }
-    #   "sentiment":       { signal, confidence, reasoning, data }
-    #   "technical":       { signal, confidence, reasoning, data }
-    #   "options_flow":    { signal, confidence, reasoning, data }
-    #   "microstructure":  { signal, confidence, reasoning, data }
+    #   "macro":             { signal, confidence, reasoning, data }
+    #   "catalyst":          { signal, confidence, reasoning, data }
+    #   "sentiment":         { signal, confidence, reasoning, data }
+    #   "technical":         { signal, confidence, reasoning, data }
+    #   "options_flow":      { signal, confidence, reasoning, data }
+    #   "microstructure":    { signal, confidence, reasoning, data, key_levels }
+    #   "social_sentiment":  { signal, confidence, reasoning, data }
     # }
     # signal values: "bullish" | "bearish" | "neutral"
     # confidence:    int 0-100
     swarm_reports: Annotated[dict, _merge]
 
+    # Microstructure key levels from Layer 1 (Gap 5D/5E) — consumed by Layer 2.
+    # {
+    #   poc, vah, val, vah_val_position, book_imbalance, cumulative_delta,
+    #   spread_bps, nearest_imbalance_zone, imbalance_zone_side, ...
+    # }
+    microstructure_levels: Annotated[dict, _merge]
+
     # Weighted swarm consensus (computed after all swarm agents complete)
     # { signal, confidence, bullish_count, bearish_count, neutral_count,
     #   agent_weights_used }
     swarm_consensus: Annotated[dict, _merge]
+
+    # Gap 6C: Ensemble disagreement score [0, 1].
+    # 0 = perfect consensus, 1 = perfectly split.
+    # Used by L3 (debate skip/DA) and L4 (Kelly reduction).
+    ensemble_disagreement_score: float
+
+    # Gap 7A: Multi-timeframe analysis (computed before L2, used as hard filter)
+    # { daily_bias: "bullish"|"bearish"|"neutral",
+    #   h4_trend: "uptrend"|"downtrend"|"ranging",
+    #   weekly_momentum: float (slope EMA20 last 5 daily candles),
+    #   mtf_aligned: bool (daily_bias + h4_trend + APEX swarm all agree) }
+    mtf_analysis: Annotated[dict, _merge]
+
+    # Gap 7B: Futures context (ES, NQ, CL, GC) — enriches L0 regime
+    # { es_trend_4h: str, globex_overnight_move: float,
+    #   futures_premium: float, nq_bias: str, cl_trend: str }
+    futures_context: Annotated[dict, _merge]
+
+    # Gap 7C: Crypto regime context (CCXT/Binance — 24/7)
+    # { market_regime: "risk_on"|"risk_off"|"altseason"|"neutral",
+    #   btc_dominance: float, btc_signal: str, eth_signal: str,
+    #   funding_rate_btc: float, funding_rate_eth: float,
+    #   regime_reasoning: str, signals: dict }
+    crypto_signals: Annotated[dict, _merge]
+
+    # Gap 7D: Multi-asset portfolio context (equity/crypto/cash/hedge)
+    # { portfolio_heat: float, heat_blocked: bool,
+    #   equity_weight: float, crypto_weight: float, futures_weight: float,
+    #   btc_spy_correlation: float, correlation_stress: bool,
+    #   exposure_scalar: float, hrp_weights: dict, budget_violations: list }
+    multi_asset_context: Annotated[dict, _merge]
 
     # ── Layer 2 — Strategy Selector ───────────────────────────────────────────
     # Name of the selected strategy module or "none" if Tudor filter blocks

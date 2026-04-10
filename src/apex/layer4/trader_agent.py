@@ -40,11 +40,13 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
+from src.apex.execution.broker_interface import AbstractBroker, PaperBroker, Order
 from src.apex.execution.executor import PaperExecutor, ExecutionMode
 
 logger = logging.getLogger(__name__)
 
-_PAPER_EXECUTOR = PaperExecutor()  # shared singleton; can be overridden via state
+_PAPER_EXECUTOR = PaperExecutor()      # legacy — kept for direct executor path
+_DEFAULT_BROKER = PaperBroker()        # C4: default paper broker instance
 
 _MIN_SWARM_AGREEMENT = 3      # minimum agents agreeing with verdict direction
 _MAX_KELLY_FRACTION = 0.02    # hard cap: 2% of portfolio per trade
@@ -204,11 +206,38 @@ def run_trader_agent_node(state: dict) -> dict:
     win_rate = _load_win_rate(db, ticker, strategy)
     kelly = _kelly_size(win_rate, risk_per_share, reward_per_share)
 
+    # ── Gap 6A: Market-Implied KL Calibration ─────────────────────────────────
+    kl_reasoning = ""
+    try:
+        from src.utils.market_calibration import MarketImpliedCalibrator
+        api_keys = state.get("api_keys") or {}
+        api_key = api_keys.get("POLYGON_API_KEY") or ""
+        calibrator = MarketImpliedCalibrator()
+        kelly, cal_adj = calibrator.calibrate(
+            ticker=ticker,
+            swarm_signal=verdict_signal,
+            swarm_confidence=verdict_conf,
+            kelly_size=kelly,
+            api_key=api_key,
+            db=db,
+        )
+        kl_reasoning = f" | KL={cal_adj.kl_divergence:.3f}({cal_adj.regime}) adj×{cal_adj.kelly_adjustment:.2f}"
+    except Exception as exc:
+        logger.debug("KL calibration skipped: %s", exc)
+
+    # ── Gap 6C: Ensemble Disagreement Kelly Adjustment ─────────────────────────
+    disagreement = state.get("ensemble_disagreement_score", 0.0) or 0.0
+    if disagreement > 0:
+        disagree_factor = 1.0 - 0.5 * disagreement
+        kelly = round(kelly * disagree_factor, 4)
+        kl_reasoning += f" | disagree={disagreement:.2f} kelly×{disagree_factor:.2f}"
+
     rationale = (
         f"{direction.upper()} via {strategy} | "
         f"R:R={rr_ratio:.2f} | Kelly={kelly*100:.1f}% | "
-        f"Swarm agreement={agreement}/6 | "
+        f"Swarm agreement={agreement}/7 | "
         f"Debate conf={verdict_conf}"
+        f"{kl_reasoning}"
     )
 
     logger.info("Trader Agent: %s", rationale)

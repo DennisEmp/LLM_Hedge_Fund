@@ -4,23 +4,31 @@ APEX Full LangGraph
 Assembles all 8 layers into a single StateGraph.
 
 Execution order:
-  memory_preload  (L7 pre-trade: retrieves similar trades from ChromaDB)
+  memory_preload   (L7 pre-trade: retrieves similar trades from ChromaDB)
     ↓
-  global_regime   (L0: market regime detection — skipped if fresh cache available)
+  global_regime    (L0: market regime detection — skipped if fresh cache available)
     ↓
-  analyst_swarm   (L1: 6 agents in parallel → weighted consensus)
+  futures_context  (Gap 7B: ES/NQ/CL/GC — enriches global_regime with overnight bias)
     ↓
-  strategy_select (L2: strategy selection + Tudor macro filter)
+  crypto_regime    (Gap 7C: BTC/ETH regime via CCXT — 24/7 crypto context)
     ↓
-  debate_chamber  (L3: Bull/Bear 2-round debate → verdict)
+  mtf_analysis     (Gap 7A: Daily + 4H trend — hard filter for strategy_select)
     ↓
-  trader_agent    (L4: gates + Kelly position sizing)
+  analyst_swarm    (L1: 7 agents in parallel → weighted consensus)
     ↓
-  risk_team       (L5: 3 risk perspectives + fund manager + correlation check)
+  strategy_select  (L2: strategy selection + Tudor macro filter + MTF penalty)
     ↓
-  drl_engine      (L6: PPO inference → action signal)
+  debate_chamber   (L3: Bull/Bear 2-round debate → verdict)
     ↓
-  final_decision  (aggregation node — no LLM)
+  trader_agent     (L4: gates + Kelly sizing + KL calibration)
+    ↓
+  multi_asset      (Gap 7D: portfolio heat / budget gate / correlation stress)
+    ↓
+  risk_team        (L5: 3 risk perspectives + fund manager + correlation check)
+    ↓
+  drl_engine       (L6: PPO inference → action signal)
+    ↓
+  final_decision   (aggregation node — no LLM)
 
 State: ApexState (see src/apex/state.py)
 """
@@ -42,6 +50,9 @@ logger = logging.getLogger(__name__)
 def _import_nodes():
     """Lazily import all layer nodes (avoids circular import at module load)."""
     from src.apex.layer0.global_regime import run_regime_node
+    from src.apex.layer0.futures_node import run_futures_context_node    # Gap 7B
+    from src.apex.layer0.crypto_node import run_crypto_regime_node       # Gap 7C
+    from src.apex.layer0.mtf_node import run_mtf_node                    # Gap 7A
     from src.apex.layer1.swarm import run_swarm_node
     from src.apex.layer2.strategy_selector import run_strategy_selector_node
     from src.apex.layer3.debate_chamber import run_debate_chamber_node
@@ -49,13 +60,18 @@ def _import_nodes():
     from src.apex.layer5.risk_team import run_risk_team_node
     from src.apex.layer6.drl_engine import run_drl_engine_node
     from src.apex.layer7.reflective_agent import run_memory_preload_node
+    from src.agents.multi_asset_portfolio import run_multi_asset_node    # Gap 7D
     return {
         "memory_preload": run_memory_preload_node,
         "global_regime": run_regime_node,
+        "futures_context": run_futures_context_node,
+        "crypto_regime": run_crypto_regime_node,
+        "mtf_analysis": run_mtf_node,
         "analyst_swarm": run_swarm_node,
         "strategy_select": run_strategy_selector_node,
         "debate_chamber": run_debate_chamber_node,
         "trader_agent": run_trader_agent_node,
+        "multi_asset": run_multi_asset_node,
         "risk_team": run_risk_team_node,
         "drl_engine": run_drl_engine_node,
     }
@@ -188,11 +204,17 @@ def build_apex_graph() -> StateGraph:
     # Wire edges (sequential pipeline)
     builder.set_entry_point("memory_preload")
     builder.add_edge("memory_preload", "global_regime")
-    builder.add_edge("global_regime", "analyst_swarm")
+    # Gap 7B/7C/7A: L0 enrichment chain
+    builder.add_edge("global_regime", "futures_context")
+    builder.add_edge("futures_context", "crypto_regime")
+    builder.add_edge("crypto_regime", "mtf_analysis")
+    builder.add_edge("mtf_analysis", "analyst_swarm")
     builder.add_edge("analyst_swarm", "strategy_select")
     builder.add_edge("strategy_select", "debate_chamber")
     builder.add_edge("debate_chamber", "trader_agent")
-    builder.add_edge("trader_agent", "risk_team")
+    # Gap 7D: multi-asset gate between L4 and L5
+    builder.add_edge("trader_agent", "multi_asset")
+    builder.add_edge("multi_asset", "risk_team")
     builder.add_edge("risk_team", "drl_engine")
     builder.add_edge("drl_engine", "final_decision")
     builder.add_edge("final_decision", END)

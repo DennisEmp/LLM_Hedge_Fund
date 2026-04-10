@@ -2,7 +2,7 @@
 Layer 6 — DRL Engine
 
 Responsibilities:
-  1. Build 30-feature state vector from ApexState
+  1. Build 34-feature state vector from ApexState
   2. Load (or initialise) per-regime PPO model
   3. Run inference → action (0=skip, 1=long, 2=short) + action probabilities
   4. Record experience to DrlExperience table (replayed offline for training)
@@ -34,6 +34,7 @@ from src.apex.layer6.drl_env import (
     F_STRAT_CONF, F_SETUP_QUALITY, F_DIRECTION_ENC,
     F_DEBATE_CONF, F_VERDICT_ENC, F_RISK_PROCEED, F_FM_SIZE,
     F_CP_RATIO, F_DARK_POOL, F_MACRO_SCORE, F_SECTOR_ROT,
+    F_GEX_LEVEL, F_PCR_ZSCORE, F_DP_RATIO, F_SWEEP_SCORE,   # Gap spec features 30-33
 )
 
 logger = logging.getLogger(__name__)
@@ -215,6 +216,26 @@ def build_state_vector(state: dict) -> np.ndarray:
     vec[F_DARK_POOL]   = dp_enc
     vec[F_MACRO_SCORE] = macro_score
     vec[F_SECTOR_ROT]  = sector_enc
+
+    # ── Group 8: Options Microstructure (features 30-33) — Gap spec ──────────
+    of_snap = reports.get("options_flow", {}).get("data", {})
+    # GEX level: positive GEX=1 (dealers long gamma, dampens moves),
+    #            negative GEX=-1 (dealers short gamma, amplifies moves)
+    gex_level_str = of_snap.get("gex_level", "neutral")
+    gex_enc = {"positive": 1.0, "neutral": 0.0, "negative": -1.0}.get(gex_level_str, 0.0)
+
+    pcr_z = float(of_snap.get("pcr_zscore", 0.0))
+    pcr_z_norm = float(np.clip(pcr_z / 3.0, -1.0, 1.0))   # ±3 → ±1
+
+    dp_ratio = float(of_snap.get("dark_pool_ratio", 0.0))  # already 0-1
+
+    sweep_count = float(of_snap.get("sweep_count_1h", 0))
+    sweep_norm = float(np.clip(sweep_count / 20.0, 0.0, 1.0))   # 20 sweeps = max
+
+    vec[F_GEX_LEVEL]  = gex_enc
+    vec[F_PCR_ZSCORE] = pcr_z_norm
+    vec[F_DP_RATIO]   = dp_ratio
+    vec[F_SWEEP_SCORE] = sweep_norm
 
     return vec
 

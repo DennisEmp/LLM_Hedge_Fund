@@ -11,6 +11,9 @@ from app.backend.routes.api_keys import router as api_keys_router
 from app.backend.routes.learning import router as learning_router
 from app.backend.routes.apex import router as apex_router
 from app.backend.routes.meta import router as meta_router, circuit_breaker_router
+from app.backend.routes.alternative_data import router as alternative_data_router
+from app.backend.routes.microstructure import router as microstructure_router
+from app.backend.routes.portfolio import router as portfolio_router
 
 # Main API router
 api_router = APIRouter()
@@ -28,3 +31,6 @@ api_router.include_router(learning_router, tags=["learning"])
 api_router.include_router(apex_router, tags=["apex"])
 api_router.include_router(meta_router, tags=["meta"])
 api_router.include_router(circuit_breaker_router, tags=["apex"])
+api_router.include_router(alternative_data_router, tags=["alternative-data"])   # Gap 4E
+api_router.include_router(microstructure_router, tags=["microstructure"])       # Gap 5F
+api_router.include_router(portfolio_router, tags=["portfolio"])                 # Gap 7D

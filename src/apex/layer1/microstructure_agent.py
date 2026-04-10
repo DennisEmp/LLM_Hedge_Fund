@@ -46,6 +46,13 @@ import pandas as pd
 from src.tools.polygon_intraday import get_agg_bars
 from src.tools.technical_indicators import compute_vwap, compute_volume_profile
 
+# Gap 5D: pull in L2 microstructure signal (order book + volume profile)
+try:
+    from src.data.microstructure.signals import get_microstructure_signal as _get_micro_signal
+    _MICRO_SIGNALS_AVAILABLE = True
+except ImportError:
+    _MICRO_SIGNALS_AVAILABLE = False
+
 logger = logging.getLogger(__name__)
 
 _ET = ZoneInfo("America/New_York")
@@ -60,6 +67,22 @@ async def run(state: dict) -> dict:
     api_key = api_keys.get("POLYGON_API_KEY") or os.environ.get("POLYGON_API_KEY", "")
 
     report = _run_microstructure(ticker, end_date, api_key)
+
+    # Gap 5D: enrich with L2 microstructure signal (key_levels for strategy_selector)
+    if _MICRO_SIGNALS_AVAILABLE:
+        try:
+            spot = report.get("data", {}).get("current_price", 0.0)
+            micro_sig = _get_micro_signal(ticker, spot_price=spot,
+                                          session_date=end_date, api_key=api_key)
+            if micro_sig:
+                report["key_levels"] = micro_sig.key_levels
+                # Blend L2 confidence into the report (take the stronger signal)
+                if micro_sig.confidence > report.get("confidence", 0):
+                    report["signal"] = micro_sig.direction
+                    report["confidence"] = micro_sig.confidence
+        except Exception as exc:
+            logger.warning("L2 microstructure enrichment failed for %s: %s", ticker, exc)
+
     return {"swarm_reports": {"microstructure": report}}
 
 

@@ -271,40 +271,100 @@ def _call(model: str, prompt: str, max_tokens: int, api_key: str) -> str:
         return f"[LLM error: {e}]"
 
 
-def _call_facilitator(prompt: str, api_key: str) -> dict:
+def _parse_facilitator_raw(raw: str) -> dict:
+    """Parse a raw facilitator string into a verdict dict. Raises on failure."""
+    text = raw
+    if text.startswith("```"):
+        text = text.split("```")[1].lstrip("json").strip()
+    parsed = json.loads(text)
+    if parsed.get("confidence", 0) < _UNCERTAIN_CONFIDENCE_THRESHOLD:
+        parsed["verdict"] = "uncertain"
+    required = {"verdict", "confidence", "reasoning", "key_bull_points", "key_bear_points"}
+    if not required.issubset(parsed.keys()):
+        raise ValueError(f"Missing fields: {required - parsed.keys()}")
+    return parsed
+
+
+def _call_facilitator(prompt: str, api_key: str, regime: dict | None = None) -> dict:
     """
-    Call the Facilitator and parse the JSON verdict.
-    Falls back to a safe "uncertain" verdict on parse failure.
+    Call the Facilitator with Gap 6D ConsistencyChecker (3× Haiku majority vote).
+
+    If the 3 Haiku runs agree on a verdict, uses that verdict.
+    If they disagree, escalates to a single Sonnet call.
+    Falls back to a safe "uncertain" verdict on any unrecoverable error.
     """
-    raw = _call(_FACILITATOR_MODEL, prompt, _MAX_TOKENS_FACILITATOR, api_key)
+    # ── Gap 6D: ConsistencyChecker (3× Haiku → majority vote) ────────────────
     try:
-        # Strip markdown fences if present
-        text = raw
-        if text.startswith("```"):
-            text = text.split("```")[1].lstrip("json").strip()
-        parsed = json.loads(text)
+        from anthropic import Anthropic
 
-        # Enforce confidence → uncertain rule
-        if parsed.get("confidence", 0) < _UNCERTAIN_CONFIDENCE_THRESHOLD:
-            parsed["verdict"] = "uncertain"
+        key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
+        if not key:
+            raise ValueError("No Anthropic API key")
 
-        # Validate required fields
-        required = {"verdict", "confidence", "reasoning", "key_bull_points", "key_bear_points"}
-        if not required.issubset(parsed.keys()):
-            raise ValueError(f"Missing fields: {required - parsed.keys()}")
+        _HAIKU = "claude-haiku-4-5-20251001"
 
-        return parsed
+        def _single_raw(model: str) -> dict | None:
+            client = Anthropic(api_key=key)
+            try:
+                resp = client.messages.create(
+                    model=model,
+                    max_tokens=_MAX_TOKENS_FACILITATOR,
+                    messages=[{"role": "user", "content": prompt}],
+                )
+                return _parse_facilitator_raw(resp.content[0].text.strip())
+            except Exception as exc:
+                logger.debug("Facilitator single call failed (model=%s): %s", model, exc)
+                return None
+
+        # 3× Haiku runs
+        runs = [_single_raw(_HAIKU) for _ in range(3)]
+        valid = [r for r in runs if r is not None]
+
+        if not valid:
+            raise ValueError("All Haiku runs returned None")
+
+        # Majority vote on verdict field
+        vote_counts: dict[str, int] = {}
+        for r in valid:
+            v = r.get("verdict", "uncertain")
+            vote_counts[v] = vote_counts.get(v, 0) + 1
+
+        best_verdict = max(vote_counts, key=lambda k: vote_counts[k])
+        best_count = vote_counts[best_verdict]
+        consensus = best_count >= 2  # 2/3 or 3/3
+
+        if consensus:
+            # Pick the run that produced the majority verdict
+            chosen = next(r for r in valid if r.get("verdict") == best_verdict)
+            logger.info(
+                "Facilitator consensus (Haiku %d/3): verdict=%s conf=%d",
+                best_count, best_verdict, chosen.get("confidence", 0),
+            )
+            return chosen
+
+        # No consensus → escalate to Sonnet
+        logger.info(
+            "Facilitator: no Haiku consensus (votes=%s) — escalating to Sonnet", vote_counts
+        )
+        sonnet_result = _single_raw(_FACILITATOR_MODEL)
+        if sonnet_result:
+            sonnet_result["_escalated"] = True
+            return sonnet_result
+
+        # Sonnet also failed — use best Haiku result
+        chosen = next(r for r in valid if r.get("verdict") == best_verdict)
+        chosen["_escalated"] = True
+        return chosen
 
     except Exception as e:
-        logger.error("Facilitator verdict parse failed: %s\nRaw: %s", e, raw[:200])
+        logger.error("Facilitator verdict failed: %s", e)
         return {
             "verdict": "uncertain",
             "confidence": 0,
-            "reasoning": f"Facilitator response could not be parsed: {e}",
+            "reasoning": f"Facilitator could not produce a verdict: {e}",
             "key_bull_points": [],
             "key_bear_points": [],
-            "deciding_factor": "parse error — defaulting to uncertain",
-            "raw_response": raw[:500],
+            "deciding_factor": "error — defaulting to uncertain",
         }
 
 
@@ -373,9 +433,10 @@ def run_debate(state: dict, api_key: str) -> tuple[list, dict]:
             bull_conf, bear_conf,
         )
 
-    # ── Facilitator verdict ────────────────────────────────────────────────────
+    # ── Facilitator verdict (Gap 6D: 3× Haiku majority + Sonnet escalation) ───
     logger.info("Debate Facilitator rendering verdict...")
-    verdict = _call_facilitator(_facilitator_prompt(context, history), api_key)
+    regime = state.get("global_regime")
+    verdict = _call_facilitator(_facilitator_prompt(context, history), api_key, regime=regime)
 
     # Attach Devil's Advocate transcript to verdict for state persistence
     verdict["devil_advocate_transcript"] = devil_transcript
@@ -428,6 +489,30 @@ def run_debate_chamber_node(state: dict) -> dict:
             "debate_history": [],
             "debate_verdict": verdict,
         }
+
+    # Gap 6C: Ensemble disagreement routing
+    from src.utils.ensemble import should_skip_debate, should_force_devil_advocate, classify_disagreement
+    disagreement = state.get("ensemble_disagreement_score", 0.0) or 0.0
+    if should_skip_debate(disagreement):
+        logger.info("Debate skipped — ensemble too divergent (score=%.3f)", disagreement)
+        return {
+            "debate_history": [{"role": "system", "round": 0,
+                                 "content": f"Debate skipped: extreme agent disagreement ({disagreement:.2f}) — market too uncertain"}],
+            "debate_verdict": {
+                "verdict": "uncertain",
+                "confidence": 20,
+                "reasoning": f"Ensemble disagreement {disagreement:.2f} ≥ 0.70 — agents split too evenly; trade blocked",
+                "key_bull_points": [],
+                "key_bear_points": [],
+            },
+        }
+
+    # Force Devil's Advocate if near-perfect consensus (groupthink risk)
+    force_da = should_force_devil_advocate(disagreement)
+    if force_da:
+        logger.info("Forcing Devil's Advocate — consensus too strong (disagreement=%.3f)", disagreement)
+        # Inject a flag into state for run_debate to pick up
+        state = {**state, "_force_devil_advocate": True}
 
     history_entries, verdict = run_debate(state, api_key)
 

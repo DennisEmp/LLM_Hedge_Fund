@@ -3,7 +3,7 @@ Layer 6 — DRL Gymnasium Environment
 
 Custom Gymnasium environment for the APEX trading decision.
 
-Observation space: 30-feature vector derived from ApexState (see _STATE_FEATURES).
+Observation space: 34-feature vector derived from ApexState (see _STATE_FEATURES).
 Action space: Discrete(3)
   0 = skip   (do not trade)
   1 = long
@@ -80,7 +80,13 @@ F_DARK_POOL       = 27  # -1=bearish, 0=neutral, 1=bullish
 F_MACRO_SCORE     = 28  # macro weighted_score clipped [-1,1]
 F_SECTOR_ROT      = 29  # -1=defensive, 0=neutral, 1=offensive
 
-OBS_DIM = 30
+# Group 8 — Options Microstructure (4)  — Gap spec features 30-33
+F_GEX_LEVEL       = 30  # -1=negative GEX (dealer short-gamma), 0=neutral, 1=positive
+F_PCR_ZSCORE      = 31  # pcr_zscore / 3, clipped [-1,1]  (>2=extreme hedging)
+F_DP_RATIO        = 32  # dark_pool_ratio (0-1); >0.5=institutional accumulation
+F_SWEEP_SCORE     = 33  # sweep_count_1h normalised [0,1], clipped at 20 sweeps
+
+OBS_DIM = 34
 
 # ─── Reward hyper-parameters ──────────────────────────────────────────────────
 _TC_PENALTY = 0.0005     # 0.05% transaction cost per trade

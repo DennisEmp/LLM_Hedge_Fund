@@ -65,6 +65,15 @@ def _run_strategy(name: str, state: dict, api_key: str) -> dict:
     return {"strategy_confidence": 0, "rationale": f"Strategy {name} failed"}
 
 
+def _get_microstructure_levels(state: dict) -> dict:
+    """Extract key_levels from the microstructure swarm report (Gap 5E)."""
+    return (
+        state.get("swarm_reports", {})
+             .get("microstructure", {})
+             .get("key_levels", {})
+    )
+
+
 def _check_gap(state: dict, api_key: str) -> bool:
     """Quick check: is there a qualifying gap?"""
     try:
@@ -91,7 +100,31 @@ def select_and_compute(state: dict) -> tuple[str, dict]:
     regime = state.get("global_regime", {})
     trend = regime.get("trend", "Chop")
     vix_regime = regime.get("volatility_regime", "Medium")
-    consensus = state.get("swarm_consensus", {})
+
+    # Gap 5E: pull microstructure key_levels once for all adjustments
+    micro = _get_microstructure_levels(state)
+    book_imbalance = micro.get("book_imbalance", 0.0)
+    vah_val_pos = micro.get("vah_val_position", "unknown")
+    poc = micro.get("poc", 0.0)
+    nearest_zone = micro.get("nearest_imbalance_zone")
+    zone_side = micro.get("imbalance_zone_side", "none")
+
+    # ── Step 0: Multi-Timeframe Hard Filter (Gap 7A) ─────────────────────────
+    mtf = state.get("mtf_analysis", {})
+    if mtf:
+        daily_bias = mtf.get("daily_bias", "neutral")
+        h4_trend = mtf.get("h4_trend", "ranging")
+        mtf_aligned = mtf.get("mtf_aligned", True)  # default True if no MTF data
+        swarm_dir = state.get("swarm_consensus", {}).get("signal", "neutral")
+
+        # Hard block: if MTF alignment is against swarm direction
+        if not mtf_aligned:
+            logger.debug("MTF filter: daily=%s h4=%s swarm=%s — misaligned, reducing confidence",
+                         daily_bias, h4_trend, swarm_dir)
+            # Don't block outright — reduce strategy confidence after selection
+            state = {**state, "_mtf_penalty": True}
+        elif daily_bias == "neutral" or h4_trend == "ranging":
+            state = {**state, "_mtf_penalty": True}
 
     # ── Step 1: Tudor Macro Filter ────────────────────────────────────────────
     if vix_regime in ("High", "Crisis"):
@@ -109,6 +142,13 @@ def select_and_compute(state: dict) -> tuple[str, dict]:
     if _is_orb_window(state):
         params = _run_strategy("orb", state, api_key)
         if params.get("strategy_confidence", 0) >= _MIN_CONFIDENCE:
+            # Gap 5E: use POC as target level when available
+            if poc > 0:
+                params["orb_poc_target"] = poc
+                logger.debug("ORB: POC target set to %.4f", poc)
+            if nearest_zone:
+                params["nearest_imbalance_zone"] = nearest_zone
+                params["imbalance_zone_side"] = zone_side
             logger.info("Strategy selected: ORB (conf=%d)", params["strategy_confidence"])
             return "orb", params
 
@@ -116,20 +156,47 @@ def select_and_compute(state: dict) -> tuple[str, dict]:
     if _check_gap(state, api_key):
         params = _run_strategy("gap_go", state, api_key)
         if params.get("strategy_confidence", 0) >= _MIN_CONFIDENCE:
+            if nearest_zone:
+                params["nearest_imbalance_zone"] = nearest_zone
+                params["imbalance_zone_side"] = zone_side
             logger.info("Strategy selected: gap_go (conf=%d)", params["strategy_confidence"])
             return "gap_go", params
 
     # ── Step 4: Regime-based selection ────────────────────────────────────────
     if trend in ("Bull", "Bear") and vix_regime in ("Low", "Medium"):
-        strategy = "minervini"
+        # Gap 5E: Minervini requires book_imbalance > 0.2 for conviction
+        if book_imbalance < 0.2 and micro:
+            logger.debug(
+                "Minervini: book_imbalance=%.3f < 0.2 — downgrading to VWAP reversion",
+                book_imbalance,
+            )
+            strategy = "vwap_reversion"
+        else:
+            strategy = "minervini"
     else:
         strategy = "vwap_reversion"
 
     params = _run_strategy(strategy, state, api_key)
 
+    # Gap 5E: VWAP reversion — only enter when price is inside value area
+    if strategy == "vwap_reversion" and vah_val_pos not in ("unknown", "") and micro:
+        if vah_val_pos == "above_vah":
+            logger.debug("VWAP: price above VAH — reducing confidence (extended)")
+            params["strategy_confidence"] = int(params.get("strategy_confidence", 50) * 0.8)
+        elif vah_val_pos == "below_val":
+            logger.debug("VWAP: price below VAL — reducing confidence (extended)")
+            params["strategy_confidence"] = int(params.get("strategy_confidence", 50) * 0.8)
+
+    if nearest_zone:
+        params["nearest_imbalance_zone"] = nearest_zone
+        params["imbalance_zone_side"] = zone_side
+
     # Fallback to VWAP reversion if primary fails
     if params.get("strategy_confidence", 0) < _MIN_CONFIDENCE and strategy != "vwap_reversion":
-        logger.info("Falling back to VWAP reversion (primary %s conf=%d)", strategy, params.get("strategy_confidence", 0))
+        logger.info(
+            "Falling back to VWAP reversion (primary %s conf=%d)",
+            strategy, params.get("strategy_confidence", 0),
+        )
         params = _run_strategy("vwap_reversion", state)
         strategy = "vwap_reversion"
 
@@ -140,6 +207,20 @@ def select_and_compute(state: dict) -> tuple[str, dict]:
             "rationale": f"No qualifying setup in {trend}/{vix_regime} regime",
             "direction": "none",
         }
+
+    # Gap 7A: MTF penalty — reduce confidence if timeframes misaligned
+    if state.get("_mtf_penalty"):
+        orig_conf = params.get("strategy_confidence", 0)
+        params["strategy_confidence"] = int(orig_conf * 0.75)
+        params["mtf_penalty_applied"] = True
+        logger.debug("MTF penalty applied: conf %d → %d", orig_conf, params["strategy_confidence"])
+        if params["strategy_confidence"] < _MIN_CONFIDENCE:
+            logger.info("MTF penalty reduced confidence below minimum — no_setup")
+            return "no_setup", {
+                "strategy_confidence": 0,
+                "rationale": f"MTF misalignment (daily={mtf.get('daily_bias','?')} h4={mtf.get('h4_trend','?')})",
+                "direction": "none",
+            }
 
     logger.info("Strategy selected: %s (conf=%d)", strategy, params["strategy_confidence"])
     return strategy, params

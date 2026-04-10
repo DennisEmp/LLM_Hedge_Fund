@@ -56,9 +56,21 @@ async def run_apex(request: RunRequest, db: Session = Depends(get_db)):
         "FINNHUB_API_KEY": os.environ.get("FINNHUB_API_KEY", ""),
     }
 
-    ticker = request.ticker.upper().strip()
+    # Gap 6E: PromptGuard — sanitize ticker before any processing
+    from src.utils.prompt_guard import sanitize as pg_sanitize
+    raw_ticker = request.ticker.upper().strip()
+    ticker, sec_events = pg_sanitize(raw_ticker, context="ticker_input", max_length=20)
+    ticker = ticker.strip()
+    if sec_events:
+        logger.warning("PromptGuard: injection attempt in ticker field: %s", sec_events)
+        raise HTTPException(status_code=400, detail="Invalid ticker value")
     if not ticker:
         raise HTTPException(status_code=422, detail="ticker is required")
+
+    # Validate ticker format (letters, dots, hyphens only — max 10 chars)
+    import re as _re
+    if not _re.match(r'^[A-Z0-9.\-]{1,10}$', ticker):
+        raise HTTPException(status_code=422, detail=f"Invalid ticker format: {ticker!r}")
 
     try:
         svc = ApexService(db=db, api_keys=api_keys)

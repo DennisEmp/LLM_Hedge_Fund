@@ -451,19 +451,80 @@ class RegimeValidationRecord(Base):
 class ApiKey(Base):
     """Table to store API keys for various services"""
     __tablename__ = "api_keys"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
-    
+
     # API key details
     provider = Column(String(100), nullable=False, unique=True, index=True)  # e.g., "ANTHROPIC_API_KEY"
     key_value = Column(Text, nullable=False)  # The actual API key (encrypted in production)
     is_active = Column(Boolean, default=True)  # Enable/disable without deletion
-    
+
     # Optional metadata
     description = Column(Text, nullable=True)  # Human-readable description
     last_used = Column(DateTime(timezone=True), nullable=True)  # Track usage
+
+
+# ─── Gap 7: Futures, Crypto, Hedge tables ────────────────────────────────────
+
+class FuturesContextRecord(Base):
+    """Snapshot of futures market context computed by Gap 7B node."""
+    __tablename__ = "futures_context_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # ES (S&P 500 futures)
+    es_price = Column(Float, nullable=True)
+    es_trend_4h = Column(String(20), nullable=True)     # uptrend | downtrend | ranging
+    globex_overnight_move = Column(Float, nullable=True)  # % overnight ES move
+    futures_premium = Column(Float, nullable=True)      # contango/backwardation
+
+    # NQ / CL / GC
+    nq_price = Column(Float, nullable=True)
+    nq_bias = Column(String(20), nullable=True)
+    cl_price = Column(Float, nullable=True)
+    cl_trend = Column(String(20), nullable=True)
+    gc_price = Column(Float, nullable=True)
+    gc_trend = Column(String(20), nullable=True)
+
+    # Composite
+    risk_on = Column(Boolean, nullable=True)
+    overnight_bias = Column(String(20), nullable=True)  # bullish | bearish | neutral
+    macro_notes = Column(JSON, nullable=True)
+
+
+class CryptoRegimeRecord(Base):
+    """Crypto market regime snapshot from Gap 7C (CCXT)."""
+    __tablename__ = "crypto_regime_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    market_regime = Column(String(30), nullable=True)   # risk_on | risk_off | altseason | neutral
+    btc_dominance = Column(Float, nullable=True)
+    btc_signal = Column(String(20), nullable=True)
+    eth_signal = Column(String(20), nullable=True)
+    funding_rate_btc = Column(Float, nullable=True)
+    funding_rate_eth = Column(Float, nullable=True)
+    regime_reasoning = Column(Text, nullable=True)
+    raw_signals = Column(JSON, nullable=True)           # full per-ticker signal dict
+
+
+class HedgeSuggestionRecord(Base):
+    """Beta-hedge suggestion from HedgeCalculator (Gap 7B companion)."""
+    __tablename__ = "hedge_suggestion_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    instrument = Column(String(20), nullable=False)     # "ES"
+    action = Column(String(10), nullable=False)         # "short"
+    contracts_needed = Column(Float, nullable=False)
+    beta_excess = Column(Float, nullable=False)
+    estimated_notional = Column(Float, nullable=False)
+    reason = Column(Text, nullable=True)
 
 
  

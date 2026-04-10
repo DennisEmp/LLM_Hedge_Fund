@@ -2,7 +2,7 @@
 Layer 1 — Swarm Orchestrator + Consensus
 
 Responsibilities:
-  1. Run all 6 agents in parallel (asyncio.gather)
+  1. Run all 7 agents in parallel (asyncio.gather)
   2. If any agent fails/times out, use a neutral stub (system keeps running)
   3. Load per-agent weights from SwarmAgentWeight DB table
   4. Compute weighted consensus → swarm_consensus field
@@ -27,12 +27,13 @@ logger = logging.getLogger(__name__)
 # Lazy import to avoid circular deps at module load time
 
 _AGENTS = {
-    "macro":          "src.apex.layer1.macro_agent",
-    "catalyst":       "src.apex.layer1.catalyst_agent",
-    "sentiment":      "src.apex.layer1.sentiment_agent",
-    "technical":      "src.apex.layer1.technical_agent",
-    "options_flow":   "src.apex.layer1.options_flow_agent",
-    "microstructure": "src.apex.layer1.microstructure_agent",
+    "macro":             "src.apex.layer1.macro_agent",
+    "catalyst":          "src.apex.layer1.catalyst_agent",
+    "sentiment":         "src.apex.layer1.sentiment_agent",
+    "technical":         "src.apex.layer1.technical_agent",
+    "options_flow":      "src.apex.layer1.options_flow_agent",
+    "microstructure":    "src.apex.layer1.microstructure_agent",
+    "social_sentiment":  "src.apex.layer1.social_sentiment_agent",   # Gap 5D
 }
 
 _AGENT_TIMEOUT_SECS = 25   # per agent
@@ -226,7 +227,13 @@ async def run_swarm_node(state: dict) -> dict:
         consensus["weighted_score"],
     )
 
+    # ── Gap 6C: Ensemble disagreement score ──────────────────────────────────
+    from src.utils.ensemble import compute_disagreement
+    disagreement = compute_disagreement(all_reports)
+    logger.info("Ensemble disagreement score: %.3f", disagreement)
+
     return {
         "swarm_reports": all_reports,
         "swarm_consensus": consensus,
+        "ensemble_disagreement_score": disagreement,
     }

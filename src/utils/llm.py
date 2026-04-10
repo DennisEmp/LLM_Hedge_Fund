@@ -6,6 +6,52 @@ from src.llm.models import get_model, get_model_info
 from src.utils.progress import progress
 from src.graph.state import AgentState
 
+# ── Gap 6B: Regime → temperature mapping ──────────────────────────────────────
+# Lower temperature in easy regimes (overconfidence risk);
+# higher temperature in chaotic regimes (more exploration needed).
+_REGIME_TEMPERATURE: dict[str, float] = {
+    "bull_low":        0.3,   # Bull + LowVIX  — most overconfidence risk
+    "bull_medium":     0.5,
+    "bear_high":       0.7,
+    "crisis":          0.9,   # Maximum uncertainty
+    "chop":            0.6,
+    "transition":      0.6,
+    "bear_low":        0.4,
+    "bear_medium":     0.6,
+    "bull_high":       0.6,
+    "default":         0.5,   # fallback
+}
+
+# Agents that use LLM calls and should have adaptive temperature applied
+_LLM_AGENTS_WITH_TEMP = frozenset({
+    "debate_chamber", "bull_agent", "bear_agent", "facilitator",
+    "devil_advocate",
+    "risk_seeking", "risk_neutral", "risk_conservative", "fund_manager",
+    "reflective_agent", "memory_agent",
+})
+
+
+def _get_adaptive_temperature(regime: dict | None, agent_name: str | None) -> float | None:
+    """Return adaptive temperature for the given regime and agent, or None if not applicable."""
+    if not agent_name or agent_name not in _LLM_AGENTS_WITH_TEMP:
+        return None
+    if not regime:
+        return None
+    trend = (regime.get("trend") or "").lower()
+    vix_level = (regime.get("volatility_regime") or "").lower()
+
+    key = f"{trend}_{vix_level}"
+    temp = _REGIME_TEMPERATURE.get(key)
+    if temp is None:
+        # Try broader fallbacks
+        if vix_level == "crisis" or trend == "crisis":
+            temp = _REGIME_TEMPERATURE["crisis"]
+        elif trend in ("chop", "transition"):
+            temp = _REGIME_TEMPERATURE[trend]
+        else:
+            temp = _REGIME_TEMPERATURE["default"]
+    return temp
+
 
 def _get_memory_context(agent_name: str | None, state: AgentState | None) -> str | None:
     """
@@ -30,6 +76,7 @@ def call_llm(
     state: AgentState | None = None,
     max_retries: int = 3,
     default_factory=None,
+    regime: dict | None = None,   # Gap 6B: optional, read from state if not provided
 ) -> BaseModel:
     """
     Makes an LLM call with retry logic, handling both JSON supported and non-JSON supported models.
@@ -63,6 +110,16 @@ def call_llm(
 
     model_info = get_model_info(model_name, model_provider)
     llm = get_model(model_name, model_provider, api_keys)
+
+    # ── Gap 6B: Adaptive temperature ──────────────────────────────────────────
+    if regime is None and state is not None:
+        regime = state.get("global_regime") or state.get("metadata", {}).get("global_regime")
+    adaptive_temp = _get_adaptive_temperature(regime, agent_name)
+    if adaptive_temp is not None:
+        try:
+            llm = llm.bind(temperature=adaptive_temp)
+        except Exception:
+            pass  # Not all LLM wrappers support bind(); degrade gracefully
 
     # ── Memory context injection ───────────────────────────────────────────
     # If memory contexts are available in state, prepend them to the prompt.
